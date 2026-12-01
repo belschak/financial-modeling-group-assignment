@@ -21,20 +21,18 @@ CSS = """
     --aur-a: .22;
   }
 
-  /* aurora: the light the glass refracts. Fixed behind everything, drifting very slowly */
+  /* aurora: the light the glass refracts. Static and filter-free behind the page (the page scrolls inside stMain, so
+     it stays put): a full-screen blurred, animated layer was painted in GPU tiles and some browsers showed a tile as
+     a grey box that stayed on screen while scrolling */
   [data-testid="stAppViewContainer"]::before {
-    content: ""; position: fixed; inset: -18%; z-index: 0; pointer-events: none; filter: blur(60px) saturate(130%);
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
     opacity: var(--aur-a);
     background:
-      radial-gradient(38% 34% at 16% 18%, #3A7BD5 0%, transparent 70%),
-      radial-gradient(30% 30% at 84% 10%, #E0A43C 0%, transparent 70%),
-      radial-gradient(36% 40% at 72% 70%, #5FB3C9 0%, transparent 72%),
-      radial-gradient(34% 34% at 22% 86%, #7D6BD6 0%, transparent 70%);
-    animation: aurora 42s ease-in-out infinite alternate;
+      radial-gradient(48% 44% at 16% 18%, #3A7BD5 0%, transparent 80%),
+      radial-gradient(40% 40% at 84% 10%, #E0A43C 0%, transparent 80%),
+      radial-gradient(46% 50% at 72% 70%, #5FB3C9 0%, transparent 80%),
+      radial-gradient(44% 44% at 22% 86%, #7D6BD6 0%, transparent 80%);
   }
-  @keyframes aurora { 0% { transform: translate3d(0,0,0) rotate(0deg) scale(1); }
-    50% { transform: translate3d(3%, -2%, 0) rotate(8deg) scale(1.06); }
-    100% { transform: translate3d(-3%, 3%, 0) rotate(-6deg) scale(1.02); } }
   [data-testid="stMain"], [data-testid="stSidebar"], [data-testid="stHeader"] { position: relative; z-index: 1; }
   [data-testid="stHeader"] { background: transparent; }
   /* the header sits in its own band above the page, so the page is the screen minus the header: without this the
@@ -145,6 +143,29 @@ CSS = """
   [data-testid="stSidebar"] .sb-t { letter-spacing: -.03em; font-weight: 650; }
   [data-testid="stSidebar"] .sb-g { border-top-color: var(--g-line); }
   [data-testid="stSidebar"] .sb-e { color: var(--acc) !important; }
+  /* dark theme: the navy accent is too dark on the dark page for text (2.7:1); text links use the light blue.
+     --acc itself stays (white text sits on it in the active tab and the primary button) */
+  html[data-bp-theme="dark"] .ii a, html[data-bp-theme="dark"] [data-testid="stSidebar"] .sb-e { color: #8FB4DE !important; }
+  /* footer labels: one solid ink (a mix on top of the paragraph's mix came out at 46%) */
+  html[data-bp-theme="light"] .ii p b { color: #14213D; }
+  html[data-bp-theme="dark"] .ii p b { color: #E6E9EF; }
+  /* collapsed sidebar: a labelled pill instead of a bare arrow, so people find the inputs */
+  [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button {
+    width: auto !important; height: 2.1rem !important; padding: 0 .9rem 0 .55rem !important; gap: .3rem; border-radius: 99px !important;
+    border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent) !important; background: var(--g-fill) !important;
+    color: var(--acc) !important; box-shadow: 0 6px 16px -10px rgba(20,48,96,.6); }
+  [data-testid="stExpandSidebarButton"]::after, [data-testid="stSidebarCollapsedControl"] button::after {
+    content: "Assumptions"; font-size: .84rem; font-weight: 600; letter-spacing: -.005em; white-space: nowrap; }
+  [data-testid="stExpandSidebarButton"] svg, [data-testid="stSidebarCollapsedControl"] button svg { color: inherit; }
+  html[data-bp-theme="dark"] [data-testid="stExpandSidebarButton"], html[data-bp-theme="dark"] [data-testid="stSidebarCollapsedControl"] button {
+    color: #8FB4DE !important; border-color: rgba(143,180,222,.45) !important; }
+  /* Light / Dark switch at the end of the sidebar (Streamlit's own menu is hidden) */
+  .bp-look { display: inline-flex; gap: 2px; padding: 3px; border-radius: 99px; background: color-mix(in srgb, currentColor 7%, transparent); }
+  .bp-look button { font: inherit; font-size: .8rem; color: var(--ink2); background: transparent; border: 0; border-radius: 99px;
+    padding: .32rem .9rem; cursor: pointer; }
+  .bp-look button:hover { color: currentColor; }
+  html:not([data-bp-theme="dark"]) .bp-look [data-bp-look="Light"], html[data-bp-theme="dark"] .bp-look [data-bp-look="Dark"] {
+    background: var(--g-thumb); color: currentColor; font-weight: 600; box-shadow: 0 1px 2px rgba(20,32,56,.14); }
   [data-testid="stBaseButton-primary"] { border-radius: 99px; box-shadow: 0 8px 20px -10px rgba(46,104,168,.9), inset 0 1px 0 rgba(255,255,255,.35); }
   html[data-bp-theme="dark"] [data-testid="stBaseButton-primary"] { background: #2E68A8 !important; border-color: #2E68A8 !important; color: #fff !important; }
   html[data-bp-theme="dark"] [data-testid="stBaseButton-primary"] * { color: #fff !important; }
@@ -219,6 +240,13 @@ JS = """<script>
     var t = lum < 0.5 ? "dark" : "light"; if (root.getAttribute("data-bp-theme") !== t) root.setAttribute("data-bp-theme", t);
   }
   theme(); setInterval(theme, 400);
+  // Light / Dark switch in the sidebar: writes Streamlit's own theme choice (the key the menu uses) and reloads
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("[data-bp-look]") : null; if (!b) return;
+    try { var ls = window.localStorage; ls.setItem("bp-theme-default-v1", "1");
+      ls.setItem("stActiveTheme-" + window.location.pathname + "-v2", JSON.stringify(b.getAttribute("data-bp-look")));
+      window.location.reload(); } catch (err) { /* storage blocked: nothing to switch */ }
+  });
   if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return;
   var SEL = ".facts, .hero, .rp-panel, .ii, .rp-tile, .st-key-kpis_cost, .st-key-bento [data-testid='stColumn']";
   var pending = null, lastStage = null;
@@ -308,9 +336,7 @@ STAGE = """
   .stg-orb { position: absolute !important; width: 40rem; height: 40rem; right: -10rem; top: -18rem; z-index: -1; border-radius: 50%;
     pointer-events: none; filter: blur(80px); opacity: var(--st-orb);
     background: conic-gradient(from 0deg, rgba(90,169,255,0), rgba(90,169,255,.42), rgba(62,230,164,.16), rgba(245,181,68,.28), rgba(90,169,255,0));
-    translate: calc(var(--px, 0) * 34px) calc(var(--py, 0) * 34px); transition: translate .9s cubic-bezier(.2,.7,.2,1);
-    animation: stgSpin 26s linear infinite; }
-  @keyframes stgSpin { to { rotate: 360deg; } }
+    translate: calc(var(--px, 0) * 34px) calc(var(--py, 0) * 34px); transition: translate .9s cubic-bezier(.2,.7,.2,1); }
 
   .stg-in { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 2rem 3.2rem; align-items: end; }
   .stage .mh-ctx { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 0; color: var(--st-ink2); font-size: .8rem; }
@@ -502,7 +528,7 @@ STAGE = """
 
   /* replay: the cinematic dark stage */
   .rp-root.stage-dark { padding: .8rem 1.8rem 1.6rem; }
-  .rp-root.stage-dark .rp-glow { filter: drop-shadow(0 0 5px var(--st-glow)) drop-shadow(0 0 14px var(--st-glow)); }
+  .rp-root.stage-dark .rp-glow { filter: drop-shadow(0 0 6px var(--st-glow)); }
   .rp-root.stage-dark .rp-date b { font-size: 2.4rem; background: var(--st-title); -webkit-background-clip: text;
     background-clip: text; -webkit-text-fill-color: transparent; }
   .rp-root.stage-dark .rp-k, .rp-root.stage-dark .rp-date small, .rp-root.stage-dark .rp-tlx, .rp-root.stage-dark .rp-st .h { color: var(--st-ink3); }

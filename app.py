@@ -16,6 +16,7 @@ import streamlit as st
 import charts
 import core
 import data_layer as dl
+import field
 import fm_lean as fl
 import glass
 import replay
@@ -30,10 +31,10 @@ LIVE_RETRY_AFTER_S = 600  # after a failed live download, use the snapshot for 1
 
 st.set_page_config(page_title="Trend-Guarded Multi-Asset | Backtest", page_icon=":material/stacked_line_chart:",
                    layout="wide")
-# Light theme on a viewer's first visit; the menu switch (System / Light / Dark) keeps working and wins once used.
+# Light theme on a viewer's first visit; the Light / Dark switch in the sidebar keeps working and wins once used.
 # Streamlit has no config option for this and stores "System" on its first load, so once per browser (own marker
 # key) we set its theme choice (localStorage key from Streamlit 1.67 storageUtils.ts) to Light. Any later choice
-# in the menu is never touched. If the key ever changes, the app simply follows the system setting.
+# is never touched. If the key ever changes, the app simply follows the system setting.
 st.html(
     """<script>
     (function () {
@@ -177,6 +178,7 @@ st.markdown(
       .dd-ax span.c { color: var(--loss); transform: none; padding-left: .3rem; }
       .dd-ax span.t { color: var(--ok); transform: translateX(-100%); padding-right: .3rem; }
       .after { font-size: .8rem; color: var(--ink2); line-height: 1.5; margin: .35rem 0 0; }
+      .after .src { color: inherit; }   /* already muted by .after: a second mix came out at 46% */
 
       /* the six required measures: two ruled groups, factsheet "key figures" */
       .grp-h { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 2px solid var(--acc);
@@ -232,7 +234,7 @@ st.markdown(
       .ii { margin-top: 3rem; border-top: 2px solid currentColor; padding-top: .8rem; }
       .ii-g { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1rem 2.4rem; margin-top: .55rem; }
       .ii p { font-size: .76rem; line-height: 1.6; color: var(--ink3); margin: 0 0 .5rem; }
-      .ii p b { color: var(--ink2); font-weight: 600; }
+      .ii p b { color: inherit; font-weight: 600; }   /* solid ink per theme in glass.py */
       .ii a { color: var(--acc); }
 
       /* ---------- motion layer: every moving part carries data or eases the eye; all off for reduced motion */
@@ -342,6 +344,8 @@ def html(s: str):
 html(glass.CSS)
 html(glass.STAGE)
 st.html(glass.JS, unsafe_allow_javascript=True)
+html(field.CSS)
+st.html(field.script(), unsafe_allow_javascript=True)
 
 
 def chart_head(title: str, sub: str | None = None):
@@ -486,6 +490,9 @@ with st.sidebar:
                    "automatically while Yahoo throttles the server.")
     st.button("Reset to prospectus defaults", on_click=reset_defaults, width="stretch", type="primary",
               icon=":material/restart_alt:")
+    html("<div class='sb-g'>Look</div><div class='bp-look' role='group' aria-label='Look'>"
+         "<button type='button' data-bp-look='Light'>Light</button><button type='button' data-bp-look='Dark'>Dark</button>"
+         "</div><div class='sb-s'>Switching reloads the page.</div>")
 
 ui = {k: st.session_state[k] for k in core.DEFAULTS if k not in ("start", "end")}
 ui["start"], ui["end"] = st.session_state[PKEY]
