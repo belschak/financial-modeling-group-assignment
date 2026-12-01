@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 # One palette that reads on both the light and the dark theme (Streamlit's theme detection can lag a
 # rerun behind a theme switch, so colours must not depend on it). Hues follow design-tokens.md; the navy
 # is lifted one step so it keeps >= 3:1 contrast on the dark background too.
-PALETTE = dict(muted="rgba(128,138,155,1)", strategy="#2E68A8", b1="#C08A2B", b2="#8A94A6", b3="#3F8A78",
+PALETTE = dict(muted="rgba(128,138,155,1)", strategy="#3A76BE", b1="#C08A2B", b2="#8A94A6", b3="#3F8A78",
                loss="#B4474A", ok="#2E8B62", grid="rgba(128,138,155,0.22)", paper="rgba(0,0,0,0)",
                assets=["#2E68A8", "#5B93C8", "#8DB6DA", "#3F8A78", "#C08A2B", "#D9B256"], cash="rgba(150,165,185,0.45)")
 FONT = "Inter, -apple-system, Segoe UI, sans-serif"
@@ -45,7 +45,7 @@ def cumulative(wealth: dict[str, pd.Series], styles: dict[str, dict], p: dict, l
     tf = (lambda v: math.log10(v)) if log else (lambda v: v)
     lo = min(tf(w.min()) for w in wealth.values())
     hi = max(tf(w.max()) for w in wealth.values())
-    gap = 0.06 * (hi - lo or 1)
+    gap = 0.085 * (hi - lo or 1)   # about one label height, also in the 340 px bull-market chart
     ends = sorted(((tf(w.iloc[-1]), w.iloc[-1], styles[n]["color"], w.index[-1]) for n, w in wealth.items()),
                   reverse=True)
     prev = None
@@ -81,7 +81,7 @@ def drawdowns(dd: dict[str, pd.Series], styles: dict[str, dict], p: dict, target
                                  hovertemplate="%{y:.1%}"))
     for lvl, txt, col, dash in ((target, "client target", p["ok"], "dash"), (ceiling, "ceiling", p["loss"], "solid")):
         fig.add_hline(y=-lvl, line=dict(color=col, width=1, dash=dash), annotation_text=f"{txt} -{lvl:.0%}",
-                      annotation_position="bottom right", annotation_font=dict(size=10, color=col))
+                      annotation_position="bottom left", annotation_font=dict(size=10, color=col))   # 2005-06: no line there
     fig = _layout(fig, p, "Fall from previous high", height=400, yfmt=".0%")
     fig.update_layout(legend=dict(traceorder="reversed"), margin=dict(t=64))
     return fig
@@ -98,8 +98,8 @@ def weights_area(w: pd.DataFrame, names: dict[str, str], p: dict) -> go.Figure:
     fig.add_trace(go.Scatter(x=w.index, y=w["CASH"], name="Cash", stackgroup="one", mode="lines",
                              line=dict(width=0, color=p["cash"], shape="hv"), fillcolor=p["cash"],
                              hovertemplate="%{y:.0%}"))
-    fig = _layout(fig, p, "Share of portfolio held during the month", height=340, yfmt=".0%")
-    fig.update_layout(legend=dict(traceorder="normal", entrywidth=190))
+    fig = _layout(fig, p, "Share of portfolio held during the month", height=360, yfmt=".0%")
+    fig.update_layout(showlegend=False, margin=dict(t=16))   # the page draws the legend in HTML below (wraps on phones)
     fig.update_yaxes(range=[0, 1.0001], showgrid=False)
     return fig
 
@@ -123,6 +123,8 @@ def cost_curve(grid: pd.DataFrame, chosen: float, breakevens: dict, styles: dict
                           annotation_text=f"breakeven vs {b}: {be:.0f} bps", annotation_position="bottom right",
                           annotation_font_color=col)
     fig = _layout(fig, p, ytitle, height=380, yfmt=yfmt)
+    lo_, hi_ = float(grid.min().min()), float(grid.max().max())
+    fig.update_yaxes(range=[lo_ - 0.05 * (hi_ - lo_), hi_ + 0.16 * (hi_ - lo_)])   # room for "your setting" on top
     fig.update_layout(legend=dict(traceorder="reversed"), margin=dict(t=64))
     fig.update_xaxes(title=dict(text="One-way trading cost (basis points)", font=dict(color=p["muted"], size=12)))
     return fig
@@ -134,13 +136,21 @@ def annual_heatmap(annual: pd.DataFrame, labels: list[str], p: dict) -> go.Figur
     z = annual.to_numpy()
     lim = max(0.05, float(abs(z).max()))
     txt = [[f"{0.0 if abs(v) < 0.0005 else v:+.1%}" for v in row] for row in z]
-    scale = [[0, "rgba(192,67,74,0.80)"], [0.5, "rgba(128,138,155,0.07)"], [1, "rgba(46,139,98,0.80)"]]
-    fig = go.Figure(go.Heatmap(z=z, x=labels, y=[str(y) for y in annual.index], zmin=-lim, zmax=lim, colorscale=scale,
-                               text=txt, texttemplate="%{text}", textfont=dict(size=12), showscale=False, xgap=3, ygap=3,
-                               hovertemplate="%{y}, %{x}: %{text}<extra></extra>"))
+    scale = [[0, "#9B3A40"], [0.5, "#EEF0F3"], [1, "#1F6B4A"]]   # opaque: reads the same on the light and dark theme
+    ys = [str(y) for y in annual.index]
+    fig = go.Figure(go.Heatmap(z=z, x=labels, y=ys, zmin=-lim, zmax=lim, colorscale=scale, text=txt, showscale=False,
+                               xgap=3, ygap=3, hovertemplate="%{y}, %{x}: %{text}<extra></extra>"))
+    # the value in each cell in white or navy, whichever contrasts more with that cell's colour
+    for i in range(len(ys)):
+        for j in range(len(labels)):
+            lum = _lum(_mix(scale, 0.5 + 0.5 * max(-1.0, min(1.0, z[i][j] / lim))))
+            white = (1.05 / (lum + 0.05)) >= ((lum + 0.05) / (_lum((20, 33, 61)) + 0.05))
+            fig.add_annotation(x=j, y=i, text=txt[i][j], showarrow=False,   # category axes: positions are indices
+                               font=dict(size=12, color="#FFFFFF" if white else "#14213D"))
     fig = _layout(fig, p, "", height=60 + 28 * len(annual))
-    fig.update_layout(hovermode="closest", margin=dict(l=8, r=8, t=34, b=8))
-    fig.update_xaxes(side="top", showline=False, ticks="", tickfont=dict(size=12, color=p["muted"]))
+    fig.update_layout(hovermode="closest", margin=dict(l=8, r=8, t=48, b=8))
+    fig.update_xaxes(side="top", showline=False, ticks="", tickfont=dict(size=12, color=p["muted"]),
+                     tickvals=list(labels), ticktext=[l.replace(" ", "<br>", 1) for l in labels])   # 2 lines
     fig.update_yaxes(autorange="reversed", showgrid=False, ticks="", type="category")
     return fig
 
@@ -148,23 +158,50 @@ def annual_heatmap(annual: pd.DataFrame, labels: list[str], p: dict) -> go.Figur
 def fan_chart(bands: dict, labels: dict, colors: dict, p: dict, lo: str, hi: str, initial: float) -> go.Figure:
     """Monte Carlo outcome ranges over time: outer band lo-hi, inner band p25-p75, median line."""
     fig = go.Figure()
-    for name, b in bands.items():
+    for k, (name, b) in enumerate(bands.items()):
         col = colors[name]
         x = b.index / 12.0
-        rgba = _rgba(col, 0.13)
-        rgba_in = _rgba(col, 0.26)
-        fig.add_trace(go.Scatter(x=x, y=b[hi], mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
-        fig.add_trace(go.Scatter(x=x, y=b[lo], mode="lines", line=dict(width=0), fill="tonexty", fillcolor=rgba,
-                                 showlegend=False, hoverinfo="skip"))
-        fig.add_trace(go.Scatter(x=x, y=b["p75"], mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
-        fig.add_trace(go.Scatter(x=x, y=b["p25"], mode="lines", line=dict(width=0), fill="tonexty", fillcolor=rgba_in,
-                                 showlegend=False, hoverinfo="skip"))
+        if k == 0:   # the strategy: filled bands
+            fig.add_trace(go.Scatter(x=x, y=b[hi], mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+            fig.add_trace(go.Scatter(x=x, y=b[lo], mode="lines", line=dict(width=0), fill="tonexty",
+                                     fillcolor=_rgba(col, 0.13), name=f"{labels[name]}: 10th to 90th pct.",
+                                     hoverinfo="skip"))
+            fig.add_trace(go.Scatter(x=x, y=b["p75"], mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+            fig.add_trace(go.Scatter(x=x, y=b["p25"], mode="lines", line=dict(width=0), fill="tonexty",
+                                     fillcolor=_rgba(col, 0.28), name=f"{labels[name]}: middle 50%", hoverinfo="skip"))
+        else:        # the comparison: its 10th and 90th percentiles as dashed lines
+            for q, show in ((hi, True), (lo, False)):
+                fig.add_trace(go.Scatter(x=x, y=b[q], mode="lines", line=dict(color=col, width=1.2, dash="dash"),
+                                         name=f"{labels[name]}: 10th and 90th pct.", legendgroup=name,
+                                         showlegend=show, hovertemplate="%{y:,.0f}"))
         fig.add_trace(go.Scatter(x=x, y=b["p50"], mode="lines", name=f"{labels[name]}: median",
                                  line=dict(color=col, width=2.4), hovertemplate="%{y:,.0f}"))
     fig.add_hline(y=initial, line=dict(color=p["muted"], width=1, dash="dot"))
-    fig = _layout(fig, p, "Value of the investment", height=360, yfmt=",.0f")
+    fig = _layout(fig, p, "Value of the investment", height=380, yfmt=",.0f")
+    fig.update_layout(legend=dict(entrywidth=0))   # each entry as wide as its own text: long names never overlap
     fig.update_xaxes(title=dict(text="Years from today", font=dict(color=p["muted"], size=12)), dtick=1)
     return fig
+
+
+def _hex(c: str) -> tuple:
+    c = c.lstrip("#")
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _mix(scale: list, f: float) -> tuple:
+    """The RGB colour at position f of a colour scale, interpolated as plotly does."""
+    for (a, ca), (b, cb) in zip(scale, scale[1:]):
+        if f <= b:
+            t = (f - a) / ((b - a) or 1)
+            return tuple(x + (y - x) * t for x, y in zip(_hex(ca), _hex(cb)))
+    return _hex(scale[-1][1])
+
+
+def _lum(rgb: tuple) -> float:
+    """WCAG relative luminance."""
+    ch = [v / 255 for v in rgb]
+    ch = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in ch]
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
@@ -189,7 +226,8 @@ def rolling_lines(roll: pd.DataFrame, roll_b: pd.DataFrame, p: dict, bench: str,
     fig.add_hline(y=0, line=dict(color=p["muted"], width=1, dash="dot"), row=1, col=1)
     fig.add_hline(y=1, line=dict(color=bcol, width=1, dash="dot"), row=2, col=1)
     fig = _layout(fig, p, "", height=480)
-    fig.update_yaxes(range=[0, max(1.15, float(roll["beta"].max()) + 0.1)], row=2, col=1)
+    fig.update_yaxes(range=[min(0.0, float(roll["beta"].min()) - 0.1), max(1.15, float(roll["beta"].max()) + 0.1)],
+                     row=2, col=1)
     fig.update_annotations(font=dict(size=12, color=p["muted"]), x=0, xanchor="left")
-    fig.update_layout(margin=dict(t=78), legend=dict(y=1.1))
+    fig.update_layout(margin=dict(t=78), legend=dict(y=1.1, traceorder="reversed"))   # Strategy first
     return fig

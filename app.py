@@ -117,11 +117,11 @@ st.markdown(
       [data-testid="stElementContainer"]:has(> [data-testid="stHtml"] script) { display: none; }
       .stApp {
         --ink2: color-mix(in srgb, currentColor 72%, transparent);
-        --ink3: color-mix(in srgb, currentColor 55%, transparent);
+        --ink3: color-mix(in srgb, currentColor 64%, transparent);   /* >= 4.5:1 for small text */
         --rule: color-mix(in srgb, currentColor 13%, transparent);
         --rule2: color-mix(in srgb, currentColor 24%, transparent);
         --tint: color-mix(in srgb, currentColor 3.5%, transparent);
-        --acc: #2E68A8; --ochre: #C08A2B; --loss: #B4474A; --ok: #2E8B62;
+        --acc: #2E68A8; --ochre: #9C6B1A; --loss: #B4474A; --ok: #237A52;
         --serif: 'Source Serif 4', Georgia, serif;
       }
       [data-testid="stDecoration"] { display: none; }
@@ -213,11 +213,18 @@ st.markdown(
       .ch-s { font-size: .8rem; color: var(--ink3); margin-top: .2rem; line-height: 1.45; }
       .src { font-size: .74rem; color: var(--ink3); line-height: 1.5; }
       .src.line { border-top: 1px solid var(--rule); padding-top: .45rem; margin-top: -.2rem; }
+      .hleg { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; font-size: .8rem; color: var(--ink2); margin: -.2rem 0 .9rem; }
+      .hleg span { display: inline-flex; align-items: center; gap: .45rem; }
+      .hleg i { width: .8rem; height: .8rem; border-radius: 3px; display: inline-block; }
 
       /* sidebar */
       [data-testid="stSidebar"] .sb-e { font-size: .66rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--acc); }
       [data-testid="stSidebar"] .sb-t { font-family: var(--serif); font-size: 1.45rem; font-weight: 600; margin: .1rem 0 .35rem; }
       [data-testid="stSidebar"] .sb-s { font-size: .78rem; color: var(--ink3); line-height: 1.5; }
+      /* sleeve pills: wrap a long name onto a second line instead of cutting it off ("Developed ex-US equity") */
+      [data-testid="stSidebar"] [data-testid^="stBaseButton-pills"],
+      [data-testid="stSidebar"] [data-testid^="stBaseButton-pills"] * { white-space: normal !important; overflow: visible !important;
+               text-overflow: clip !important; height: auto; text-align: left; }
       [data-testid="stSidebar"] .sb-g { font-size: .68rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
                color: var(--ink2); border-top: 1px solid var(--rule2); padding-top: .8rem; margin-top: .6rem; }
 
@@ -420,7 +427,7 @@ def mc_cached(ui_items: tuple, stamp: str, sha: str, haircut: bool, _data: dict)
     return core.monte_carlo(run_cached(ui_items, stamp, sha, _data), haircut)
 
 
-@st.cache_data(show_spinner=False, max_entries=32)
+@st.cache_data(show_spinner="Costing every portfolio from 0 to 100 bps...", max_entries=32)
 def costs_cached(ui_items: tuple, stamp: str, sha: str, _data: dict) -> dict:
     return core.costs(run_cached(ui_items, stamp, sha, _data), dict(ui_items)["bench"])
 
@@ -465,11 +472,13 @@ with st.sidebar:
              format_func=lambda t: f"{t} · {core.NAMES[t]} · {fl.WEIGHTS[t]:.0%}",
              help="Target weights: 20% each for SPY, EFA, IEF and XLU, 10% each for DBC and GLD. Deselect a sleeve and "
                   "the others keep their proportions, scaled up to 100%. B1 always holds the same mix.")
-    html("<div class='sb-g'>Benchmark for alpha, IR and the table beta</div>")
+    html("<div class='sb-g'>Benchmark to compare with</div>")
     st.radio("Benchmark", list(core.BENCH), key="bench", label_visibility="collapsed",
              format_func=lambda b: core.BENCH[b],
              help="B1 holds the same sleeves, always invested: it isolates what the trend filter adds. B2 is the classic "
-                  "60/40 the client could buy instead. B3 is one world-equity fund (iShares Core MSCI World UCITS, EUR).")
+                  "60/40 the client could buy instead. B3 is one world-equity fund (iShares Core MSCI World UCITS, EUR). "
+                  "Return, volatility, Sharpe ratio, alpha, information ratio and the beta in the All metrics table are "
+                  "compared with it; the beta card always uses the market (B3).")
     with st.expander("Data source"):
         st.radio("Data", ["live", "snapshot"], key="data_pref", label_visibility="collapsed",
                  format_func=lambda s: "Live: Yahoo Finance, ECB, FRED" if s == "live" else "Stored snapshot (offline)")
@@ -498,14 +507,14 @@ LIVE = data["origin"] == "live"
 status = ("<span class='st ok'><i></i>Defaults: matches prospectus Table 1</span>" if is_default else
           "<span class='st cu'><i></i>Custom assumptions: differs from prospectus</span>")
 if len(WTS) == len(fl.TICKERS):
-    SLEEVES = ("Six asset classes in fixed slices: US equity, developed ex-US equity, US Treasuries (hedged to EUR) and "
+    SLEEVES = ("Six asset classes in fixed sleeves: US equity, developed ex-US equity, US Treasuries (hedged to EUR) and "
                "US utilities 20% each, commodities and gold 10% each.")
 else:
-    SLEEVES = (f"{len(WTS)} asset classes in fixed slices: "
+    SLEEVES = (f"{len(WTS)} asset classes in fixed sleeves: "
                + ", ".join(f"{core.NAMES[t].lower().replace('us ', 'US ')} {w:.0%}" for t, w in WTS.items()) + ".")
 MAST = ("<div class='mh-ctx'><span>Hypothetical fund</span><span>Multi-asset trend following</span><span>EUR</span></div>"
         f"<div class='fund'>{core.STRATEGY.replace('Multi-Asset', '<span class=nw>Multi-Asset</span>')}</div>"
-        f"<div class='lede'>{SLEEVES} At every month-end a slice stays invested only while its price is above its "
+        f"<div class='lede'>{SLEEVES} At every month-end a sleeve stays invested only while its price is above its "
         f"{ui['sma']}-month average; otherwise it waits in euro cash. Built for cautious euro-area savers about 10 years "
         f"from retirement who cannot sit through a fall of more than {core.CLIENT_DD_CEILING:.0%}.</div>"
         f"<div class='mh-meta'>{status}<span class='st live{'' if LIVE else ' snap'}'><i></i>"
@@ -576,6 +585,26 @@ def spct(x, d=1):
 
 
 S = T.loc["Strategy"]
+
+
+def table1_shown_matches() -> bool:
+    """At the defaults, do the figures the page shows equal prospectus Table 1 (= the notebook run's results.json) as
+    displayed? Live data can be revised by the providers after the prospectus run; then the badge says so."""
+    try:
+        import json
+        rj = json.loads((dl.DATA_DIR / "results.json").read_text(encoding="utf-8"))["portfolios"]
+    except Exception:  # noqa: BLE001  (no file: nothing to compare with)
+        return True
+    keys = {"Strategy": "strategy", "B1": "B1_same_mix", "B2": "B2_60_40", "B3": "B3_msci_world"}
+    shown = [("ann_return", pct), ("ann_vol", pct), ("sharpe", num), ("alpha_ann", pct), ("alpha_t", num),
+             ("information_ratio_regression", num), ("beta", num), ("max_drawdown", pct), ("final_wealth", num)]
+    return all(f(T.loc[c, k]) == f(rj[j][k]) for c, j in keys.items() for k, f in shown
+               if rj[j].get(k) is not None and not pd.isna(T.loc[c, k]))
+
+
+if is_default and not table1_shown_matches():
+    MAST = MAST.replace(status, "<span class='st cu'><i></i>Defaults, but live data revised since the prospectus run: "
+                                "some last digits differ from Table 1</span>")
 # ---------------------------------------------------------------- the stage: crash protection first
 DD = {k: -T.loc[k, "max_drawdown"] for k in core.PORTS}
 scale = max(0.4, math.ceil((max(*DD.values(), core.CLIENT_DD_CEILING) + 0.02) * 10) / 10)
@@ -600,7 +629,7 @@ GAUGE = ("<div class='dd'>" + "".join(dd_row(core.SHORT[k], DD[k], CV[k]) for k 
          f"<span class='t' style='left:{at(core.CLIENT_DD_TARGET)}'>target {core.CLIENT_DD_TARGET:.0%}</span>"
          f"<span class='c' style='left:{at(core.CLIENT_DD_CEILING)}'>ceiling {core.CLIENT_DD_CEILING:.0%}</span>"
          "</div><span></span></div></div>")
-CARD = {"Strategy": "Strategy", "B1": "B1 mix", "B2": "B2 60/40", "B3": "B3 World"}
+CARD = core.SHORT   # same short names as the gauge and the legends
 UW_SHORT = {"Financial crisis": "Financial crisis", "Euro crisis": "Euro crisis", "Covid crash": "Covid",
             "2022 inflation shock": "2022"}
 
@@ -671,11 +700,15 @@ stage_slot.markdown(
     f"<div class='k chips-k'>Holdings in {last:%b %Y}</div><div class='chips'>{chips}</div>"
     "</div></div>" + underwater() + SPEC + "</section>", unsafe_allow_html=True)
 
-if not ui["next_day"]:
-    nd = run_cached(tuple(sorted({**ui, "next_day": True, "end": min(ui["end"], dl.last_complete_month(
-        data, next_day=True).strftime("%Y-%m"))}.items())), STAMP, core.SHA, data)["table"].loc["Strategy"]
+try:
+    nd = None if ui["next_day"] else run_cached(tuple(sorted({**ui, "next_day": True, "end": min(
+        ui["end"], dl.last_complete_month(data, next_day=True).strftime("%Y-%m"))}.items())), STAMP, core.SHA,
+        data)["table"].loc["Strategy"]
+except Exception:  # noqa: BLE001  (the side-by-side figure is optional; the page keeps working)
+    nd = None
+if nd is not None:
     html(f"<div class='after'>Traded at the next trading day's close instead (realistic): Sharpe ratio "
-         f"{num(nd['sharpe'])}, largest fall {-nd['max_drawdown']:.1%}. <span class='src'>{DISCLAIMER}</span></div>")
+         f"{num(nd['sharpe'])}, largest fall {pct(nd['max_drawdown'])}. <span class='src'>{DISCLAIMER}</span></div>")
 else:
     html(f"<div class='after'><span class='src'>{DISCLAIMER}</span></div>")
 
@@ -718,7 +751,7 @@ if len(CR):
 BU = core.bull_markets(bt)
 WHOLE = "Whole period"
 opts = list(BU.index) + [WHOLE]
-sec_head("The price of protection", "Where it lags: long bull markets",
+sec_head("The price of protection", "Where it lags: long bull markets" if len(BU) else "Growth over the chosen period",
          "The rule re-enters a sleeve only after its price is back above its average, so in steady rallies it trails "
          "the always-invested portfolios. Compound return a year over each window, net of costs (the notebook's "
          "bull-market table).")
@@ -747,7 +780,7 @@ with st.container(key="bull"):
              f"<div class='cv'>{pct(cg['Strategy'])}<small>a year</small></div>"
              f"<div class='cs'>{verdict} What it bought: a worst fall of {pct(wf['Strategy'])} against "
              f"{pct(wf['B3'])} for the MSCI World over the same months.</div>"
-             + dv_rows(cg, 0.0, max(max(cg.values()), 0.0), core.SHORT) + "</div>")
+             + dv_rows(cg, min(min(cg.values()), 0.0), max(max(cg.values()), 0.0), core.SHORT) + "</div>")
     with c2:
         wb = {LBL[k]: fl.wealth(xw[k]) for k in core.PORTS}
         fig = charts.cumulative(wb, styles, pal)
@@ -772,7 +805,9 @@ HELP = {
 
 # ---------------------------------------------------------------- the six required measures: a bento of glass cards
 # Each card: the measure (st.metric, the number of record) plus a small picture of the same fm_lean output.
-d_ret, d_vol, d_sh = (S[k] - T.loc[B, k] for k in ("ann_return", "ann_vol", "sharpe"))
+# differences of the values as shown (7.1% vs 8.1% reads -1.0 pp, not the unrounded -1.1)
+d_ret, d_vol = (round(S[k], 3) - round(T.loc[B, k], 3) for k in ("ann_return", "ann_vol"))
+d_sh = round(S["sharpe"], 2) - round(T.loc[B, "sharpe"], 2)
 ROLL = fl.rolling(net["Strategy"], net[B], bt["rf"]) if len(net) > 36 else pd.DataFrame()
 
 
@@ -854,7 +889,7 @@ def mini_alpha() -> str:
     t = S["alpha_t"]
     if t is None or pd.isna(t):
         return _cap("t-statistic not available for these settings")
-    top = max(4.0, abs(t) + 0.5)
+    top = float(math.ceil(max(4.0, abs(t) + 0.5)))   # a whole number, so the end label is exact
     return (f"<div class='tg'><i><u style='width:{min(abs(t), top) / top * 100:.1f}%'></u>"
             f"<s style='left:{2 / top * 100:.1f}%'></s></i><div><span>0</span>"
             f"<span style='left:{2 / top * 100:.1f}%'>|t| = 2</span><span>{top:.0f}</span></div></div>"
@@ -903,8 +938,8 @@ with st.container(key="bento"):
     with c[2]:
         st.metric("Sharpe ratio", num(S["sharpe"]), f"{d_sh:+.2f} vs {B}", help=HELP["sharpe"])
         html(mini_sharpe())
-    html(f"<div class='grp-h'><span>Relative to the benchmark</span><span>Alpha and IR vs {BL}; beta vs the market, "
-         f"{core.BENCH[core.MARKET]}</span></div>")
+    html(f"<div class='grp-h'><span>Relative to the benchmark</span><span>alpha and IR vs {B}, beta vs the market "
+         f"({core.MARKET})</span></div>")
     c = st.columns([1, 1, 1.55], gap="small")
     with c[0]:
         st.metric(f"Alpha p.a. vs {B}", pct(S["alpha_ann"]), f"t = {num(S['alpha_t'])}", delta_color="off",
@@ -938,7 +973,8 @@ def ir_te_line(x):
 
 html(f"<div class='foot-n'>Information ratio in both forms. Regression (alpha / residual volatility, the class "
      f"definition): <b>{num(S['information_ratio_regression'])}</b>, {ir_reg_line(S['information_ratio_regression'])}. "
-     f"Tracking error (return above {B} / volatility of that difference): <b>{num(S['information_ratio'])}</b>, "
+     f"Tracking-error form (strategy return minus {B}'s, divided by the volatility of that difference): "
+     f"<b>{num(S['information_ratio'])}</b>, "
      f"{ir_te_line(S['information_ratio'])}. The strategy's beta against {B}: <b>{num(S['beta'])}</b> (All metrics "
      "table); betas are not annualised.</div>")
 
@@ -963,7 +999,7 @@ try:
     st.html(replay.script(), unsafe_allow_javascript=True)
 except Exception as e:  # noqa: BLE001  (the replay is optional; the page keeps working)
     st.info(f"The replay cannot be shown with these settings ({e}).", icon=":material/info:")
-source(f"{SRC} Value of 10,000 EUR net of costs; lights = holdings of each month (decided {ui['lag']} month(s) before at "
+source(f"{SRC} Value of 10,000 EUR net of costs; lights = holdings of each month (decided {ui['lag']} month{'s' if ui['lag'] > 1 else ''} before at "
        f"the month-end close). {DISCLAIMER}")
 
 
@@ -994,8 +1030,8 @@ with t_grow, guard("This view"):
         w[LBL_G] = fl.wealth(net["Strategy gross"])
     w.update({core.BENCH[b]: fl.wealth(net[b]) for b in ("B1", "B2", "B3")})
     st.plotly_chart(charts.cumulative(w, styles, pal, log=log), width="stretch", config=CFG)
-    source(f"{SRC} All series start at exactly 1.00 on the same date. The lines end close together; the difference is "
-           f"in the path, see Falls. {DISCLAIMER}")
+    source(f"{SRC} All series start at exactly 1.00 on the same date. For the client the "
+           f"path matters as much as the end value: see Falls. {DISCLAIMER}")
 
 with t_fall, guard("This view"):
     chart_head("Falls from the previous high",
@@ -1048,8 +1084,8 @@ ROWS = [
     ("ann_vol", "Volatility p.a.", pct, True),
     ("sharpe", "Sharpe ratio", num, True),
     ("alpha_ann", f"Alpha p.a. (vs {B})", pct, True),
-    ("information_ratio_regression", f"Information ratio, regression (alpha / residual volatility, vs {B})", num, True),
-    ("information_ratio", f"Information ratio, tracking error (vs {B})", num, True),
+    ("information_ratio_regression", f"Information ratio, regression form (vs {B})", num, True),
+    ("information_ratio", f"Information ratio, tracking-error form (vs {B})", num, True),
     ("beta", f"Beta (vs {B}, not annualised)", num, True),
     ("alpha_t", "Alpha t-statistic", num, False),
     ("cagr", "Growth rate p.a. (CAGR)", pct, False),
@@ -1063,14 +1099,20 @@ ROWS = [
 with t_table, guard("The metrics table"):
     chart_head("All measures, five columns",
                f"Monthly data, {first:%b %Y} to {last:%b %Y}, in EUR. Excess returns use the euro cash rate. Relative "
-               f"measures are against {BL}; a benchmark against itself gives beta 1, alpha 0 (sanity check).")
+               f"measures are against {BL}, the market beta against B3 MSCI World; a benchmark against itself gives beta "
+               "1, alpha 0 (sanity check). Definitions: Method tab.")
     cols = {"Strategy": "Strategy (net)", "Strategy gross": "Before costs", "B1": "B1 Same mix", "B2": "B2 60/40",
             "B3": "B3 MSCI World"}
     table = pd.DataFrame({lbl: [f(T.loc[col, k]) for k, _, f, _ in ROWS] for col, lbl in cols.items()})
     table.insert(0, "Brief", ["Required" if req else "Extra" for *_, req in ROWS])
     table.insert(0, "Measure", [lbl for _, lbl, _, _ in ROWS])
-    st.dataframe(table, width="stretch", hide_index=True, height=35 * (len(ROWS) + 1) + 3,
-                 column_config={"Measure": st.column_config.TextColumn(width="medium", pinned=True),
+    TM = fl.table(bt, against=core.MARKET)   # the beta card's measure: every column against the market (B3)
+    at_b = 1 + next(i for i, row in enumerate(ROWS) if row[0] == "beta")
+    table = pd.concat([table.iloc[:at_b], pd.DataFrame([{"Measure": "Market beta (vs B3 MSCI World, not annualised)",
+                       "Brief": "Extra", **{lbl: num(TM.loc[col, "beta"]) for col, lbl in cols.items()}}]),
+                       table.iloc[at_b:]], ignore_index=True)
+    st.dataframe(table, width="stretch", hide_index=True, height=35 * (len(table) + 1) + 3,
+                 column_config={"Measure": st.column_config.TextColumn(width="large", pinned=True),
                                 "Brief": st.column_config.TextColumn(width="small")})
     source(DISCLAIMER)
     d1, d2, _ = st.columns([1, 1, 1.2])
@@ -1085,6 +1127,9 @@ with t_hold, guard("The holdings view"):
                "Target weights at the start of each month. A sleeve moves fully to cash when its fund closes a month "
                "below its moving average, and back when it recovers.")
     st.plotly_chart(charts.weights_area(held, core.NAMES, pal), width="stretch", config=CFG)
+    html("<div class='hleg'>" + "".join(f"<span><i style='background:{pal['assets'][i % len(pal['assets'])]}'></i>{t} · "
+                                        f"{core.NAMES[t]}</span>" for i, t in enumerate(ui["tickers"]))
+         + f"<span><i style='background:{pal['cash']}'></i>Euro cash</span></div>")
     sw = (bt["signal"].diff().abs() > 0).sum()
     yrs_n = len(net) / 12
     st.dataframe(pd.DataFrame([{"Sleeve": f"{t} · {core.NAMES[t]}", "Target weight": f"{WTS[t]:.0%}",
@@ -1103,6 +1148,15 @@ with t_cost, guard("The cost view"):
             return "> 2000 bps", f"The strategy's {what} stays above the benchmark's at any realistic cost."
         return f"{v:.0f} bps", f"One-way cost at which the strategy's {what} falls to the benchmark's (both pay it)."
 
+    def be_note() -> str:
+        """What the dashed lines in the cost chart mark, and which benchmark has none."""
+        be = {b: cs["breakeven"][b]["cagr"] for b in ("B1", "B2", "B3")}
+        shown = [f"{b} at {v:.0f} bps" for b, v in be.items() if v is not None and not math.isinf(v) and v <= 100]
+        never = [b for b, v in be.items() if v is None]
+        return ("Dashed lines: the cost at which the strategy's growth falls to a benchmark's"
+                + (f" ({', '.join(shown)})" if shown else ": none within 0 to 100 bps")
+                + (f"; it grows more slowly than {' and '.join(never)} even at 0 bps" if never else "") + ".")
+
     chart_head("What trading costs take away",
                f"Turnover and cost drag at {ui['cost_bps']} bps, and the cost at which the edge over {B} disappears.")
     with st.container(key="kpis_cost"):
@@ -1112,14 +1166,16 @@ with t_cost, guard("The cost view"):
         k2.metric("Cost drag p.a.", pct(cs["cost_drag_pa"], 2), help="Growth rate lost to trading costs per year.")
         t3, h3 = be_fmt(cs["breakeven_cagr"], "growth rate (CAGR)")
         t4, h4 = be_fmt(cs["breakeven_sharpe"], "Sharpe ratio")
-        k3.metric(f"Breakeven on return vs {B}", t3, help=h3)
-        k4.metric(f"Breakeven on Sharpe vs {B}", t4, help=h4)
+        k3.metric(f"Breakeven on return vs {B}", t3, "behind even at 0 bps" if t3 == "none" else None,
+                  delta_color="off", delta_arrow="off", help=h3)
+        k4.metric(f"Breakeven on Sharpe vs {B}", t4, "behind even at 0 bps" if t4 == "none" else None,
+                  delta_color="off", delta_arrow="off", help=h4)
     chart_head("Value of 1 EUR at the end of the sample, at different trading costs",
                f"Every portfolio pays the same cost per trade. At {ui['cost_bps']} bps the strategy grows "
                f"{'faster' if S['cagr'] > T.loc[B, 'cagr'] else 'more slowly'} than {B} ({pct(S['cagr'])} vs "
                f"{pct(T.loc[B, 'cagr'])} a year). "
                + (f"Risk-adjusted (Sharpe) it stays ahead up to {t4} per trade." if cs["breakeven_sharpe"]
-                  else "Risk-adjusted (Sharpe) it is behind even before costs."))
+                  else "Risk-adjusted (Sharpe) it is behind even before costs.") + " " + be_note())
     st.plotly_chart(charts.cost_curve(cs["grid"], ui["cost_bps"], {b: cs["breakeven"][b]["cagr"] for b in ("B1", "B2", "B3")},
                                       styles, LBL, pal), width="stretch", config=CFG)
     c1, c2 = st.columns([1, 1.35], gap="medium")
@@ -1164,13 +1220,14 @@ with t_mc, guard("The 10-year outlook"):
                                for lbl in mc["columns"] for sm in [mc["summary"][lbl]]]),
                  hide_index=True, width="stretch")
     source(f"The strategy ends ahead of {core.BENCH['B2']} in "
-           f"{core.prob(mc['summary']['prob_first_beats_second'], mc['n_sim'])} of the paths. Bands: dark = middle 50% "
-           "of paths, light = 10th to 90th percentile. Values in EUR, after the trading costs you chose. "
+           f"{core.prob(mc['summary']['prob_first_beats_second'], mc['n_sim'])} of the paths. Strategy bands: dark = middle 50% "
+           "of paths, light = 10th to 90th percentile; dashed lines: the same range for the comparison. Values in EUR, after the trading costs you chose. "
            + (f"{core.prob(0, mc['n_sim'])} means none of the {mc['n_sim']:,} paths did so, not that it cannot happen. "
               if any(mc["summary"][c][k] == 0 for c in mc["columns"] for k in ("prob_below_start", "prob_drawdown_over_20pct"))
               else "") + DISCLAIMER)
 
 with t_method, guard("The method note"):
+    chart_head("Method", "How the numbers on this page are made: data, rule, benchmarks, costs and measures.")
     st.markdown(f"""
 **Data.** Daily adjusted closes (dividends reinvested) from Yahoo Finance for SPY, EFA, IEF, XLU, DBC and GLD, taken on
 the last trading day of each month; the euro cash rate from the ECB (EONIA to September 2019, then EUR STR); the US
@@ -1183,10 +1240,11 @@ rate - EFFR. The equity sleeves stay unhedged (hedging them lowered the Sharpe r
 **Rule.** At each month-end a sleeve is "in" if its USD price is above its simple moving average of the last
 {ui['sma']} month-end prices. Holdings decided at the close of month t are held during month t+{ui['lag']}
 (`signal.shift(lag) * weights`), so every decision uses only information available at the time. Target weights: SPY,
-EFA, IEF and XLU 20% each, DBC and GLD 10% each; a sleeve is held at its target weight or fully in euro cash. With
+EFA, IEF and XLU 20% each, DBC and GLD 10% each (if you deselect sleeves, the others keep their proportions, scaled up
+to 100%); a sleeve is held at its target weight or fully in euro cash. With
 "next trading day's close" the trades (and the returns of that month) use the first trading day of the following month.
 
-**Benchmarks.** B1 = the same six sleeves at the same weights, always invested (what the trend filter adds). B2 = 60%
+**Benchmarks.** B1 = the same {len(WTS)} sleeves at the same weights, always invested (what the trend filter adds). B2 = 60%
 equity (SPY 36%, EFA 24%) and 40% IEF (the classic mix the client could buy instead). B3 = the MSCI World: the iShares
 Core MSCI World UCITS ETF in EUR from Nov 2009; before that the MSCI World price index plus the ETF's measured average gap
 to it. All rebalance monthly and pay the same trading cost.
@@ -1197,7 +1255,8 @@ to the benchmark's, with both paying it.
 
 **Measures.** Simple monthly returns. Average return = mean x 12; volatility = standard deviation x sqrt(12);
 Sharpe = mean excess return / its standard deviation x sqrt(12); beta = cov / var of monthly excess returns,
-**not annualised**; alpha = OLS intercept x 12, with its t-statistic; information ratio in two forms: regression =
+**not annualised** (against the chosen benchmark; the beta card uses the market, B3 MSCI World, in the same way);
+alpha = OLS intercept x 12, with its t-statistic; information ratio in two forms: regression =
 alpha / standard deviation of the residuals x sqrt(12) (class definition), and tracking error = mean of (strategy
 minus benchmark) / its standard deviation x sqrt(12). Growth curves are cumprod(1 + r) with a start value of 1.00.
 Crisis windows: total return from the first to the last month; bull-market windows: compound return a year.
@@ -1218,7 +1277,7 @@ html(
     f"<p><b>{DISCLAIMER}</b> The fund is hypothetical and did not exist over this period. Educational project, not "
     "investment advice. The investment may lead to a financial loss.</p>"
     f"<p><b>Nova SBE · 2270 Financial Modeling · Group BP:</b> {GROUP}.</p></div><div>"
-    f"<p><b>Data.</b> As of {data['retrieved_at']} ({origin}), latest complete month {last_month:%b %Y}; "
+    f"<p><b>Data.</b> As of {data['retrieved_at']} ({origin}), latest month for which prices and the ECB and FRED rates are all published: {last_month:%b %Y}. Sources: "
     f"{dl.SOURCES}.</p>"
     f"<p><b>Version.</b> Code version {_commit()}, fm_lean {fl.VERSION} (SHA-256 {core.SHA[:12]}), the notebook's own "
     f"module. <a href='{REPO_URL}' target='_blank'>Source code on GitHub</a> · Backtest notebook: submitted with the "

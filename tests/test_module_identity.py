@@ -31,15 +31,22 @@ def test_fm_lean_identical_to_code_inside_notebook():
     nb = notebook_ipynb()
     if nb is None:
         pytest.skip("notebook (.ipynb) not available on this machine")
-    out = []
+    out, lean = [], {}
     for cell in json.loads(nb.read_text(encoding="utf-8"))["cells"]:
         src = "".join(cell.get("source", []))
         first, _, body = src.partition("\n")
         parts = first.split()
-        if cell["cell_type"] == "code" and parts[:1] == ["%%writefile"] and parts[-1].endswith("fm_lean.py"):
+        if cell["cell_type"] != "code":
+            continue
+        if parts[:1] == ["%%writefile"] and parts[-1].endswith("fm_lean.py"):   # older notebooks: cell magics
             out = (out if "-a" in parts else []) + [body]
+        elif src.startswith("# [lean "):   # since 01.12.2026: plain cells "# [lean i/3]", written as "# %% [lean i/3]"
+            lean[src.split("]")[0]] = "# %% " + src.strip("\n")[2:]   # the notebook's own rule (its write cell)
+    if lean:
+        assert len(lean) == 3, sorted(lean)
+        out = ["\n\n\n".join(lean[k] for k in sorted(lean)) + "\n"]
     if not out:
-        pytest.skip(f"{nb.name} has no %%writefile fm_lean.py cells")
+        pytest.skip(f"{nb.name} has no fm_lean.py cells")
     app = (REPO / "fm_lean.py").read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
     assert "".join(out).rstrip("\n") == app.rstrip("\n")
 

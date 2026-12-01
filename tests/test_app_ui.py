@@ -54,6 +54,9 @@ def test_market_beta_card_shows_strategy_and_b1_against_b3():
     assert card.value == f"{m.loc['Strategy', 'beta']:.2f}" == "0.23"   # fixed anchor: the snapshot run of 01.12.2026
     assert card.delta == f"B1 vs market: {m.loc['B1', 'beta']:.2f}" == "B1 vs market: 0.50"
     assert not any(x.label.startswith("Beta vs") for x in at.metric)
+    tbl = next(d.value for d in at.dataframe if "Measure" in d.value.columns).set_index("Measure")
+    row = tbl.loc["Market beta (vs B3 MSCI World, not annualised)"]   # the card's figures, also in the table
+    assert (row["Strategy (net)"], row["B1 Same mix"], row["B3 MSCI World"]) == ("0.23", "0.50", "1.00")
     at.radio(key="bench").set_value("B2").run()   # the market betas do not depend on the chosen benchmark
     assert _card(at, "Market beta of the strategy").value == card.value
 
@@ -63,7 +66,7 @@ def test_both_information_ratios_shown():
     at = _app()
     assert _card(at, "Information ratio (regression)").value == f"{S['information_ratio_regression']:.2f}"
     md = _md(at)
-    assert "Regression (alpha / residual volatility" in md and "Tracking error (return above" in md
+    assert "Regression (alpha / residual volatility" in md and "Tracking-error form (strategy return minus" in md
     assert f"<b>{S['information_ratio']:.2f}</b>" in md and f"<b>{S['information_ratio_regression']:.2f}</b>" in md
 
 
