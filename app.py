@@ -635,6 +635,8 @@ GAUGE = ("<div class='dd'>" + "".join(dd_row(core.SHORT[k], DD[k], CV[k]) for k 
 CARD = core.SHORT   # same short names as the gauge and the legends
 UW_SHORT = {"Financial crisis": "Financial crisis", "Euro crisis": "Euro crisis", "Covid crash": "Covid",
             "2022 inflation shock": "2022"}
+FALL_NAMES = {"Financial crisis": "financial crisis 2007-09", "Euro crisis": "euro crisis 2011", "Covid crash": "Covid 2020",
+              "2022 inflation shock": "2022 inflation shock"}
 
 
 def underwater() -> str:
@@ -1040,12 +1042,13 @@ with t_grow, guard("This view"):
            f"path matters as much as the end value: see Falls. {DISCLAIMER}")
 
 with t_fall, guard("This view"):
-    chart_head("Falls from the previous high",
-               f"How far each portfolio stood below its own earlier peak, {first:%b %Y} to {last:%b %Y}. Shaded: the "
-               "notebook's crisis windows.")
-    dd = {LBL[k]: fl.drawdown(net[k]) for k in core.PORTS}
     bands = [(core.month_end(a) - pd.offsets.MonthEnd(1), core.month_end(b), UW_SHORT[n]) for n, a, b in core.CRISES
              if core.month_end(a) >= first and core.month_end(b) <= last]
+    shaded = ", ".join(FALL_NAMES[n] for n, a, b in core.CRISES if core.month_end(a) >= first and core.month_end(b) <= last)
+    chart_head("Falls from the previous high",
+               f"How far each portfolio stood below its own earlier peak, {first:%b %Y} to {last:%b %Y}."
+               + (f" Shaded: the notebook's crisis windows ({shaded})." if shaded else ""))
+    dd = {LBL[k]: fl.drawdown(net[k]) for k in core.PORTS}
     st.plotly_chart(charts.drawdowns(dd, styles, pal, core.CLIENT_DD_TARGET, core.CLIENT_DD_CEILING, bands),
                     width="stretch", config=CFG)
     ym = lambda v: f"{core.month_end(str(v)[:7]):%b %Y}" if v and not pd.isna(v) else "not yet"   # "Aug 2022", as elsewhere
