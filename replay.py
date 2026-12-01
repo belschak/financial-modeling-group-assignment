@@ -88,6 +88,8 @@ CSS = """
              padding: .36rem .75rem; cursor: pointer; transition: background .25s, color .25s, box-shadow .25s; border-radius: 99px; }
   .rp-seg button.on { background: var(--g-thumb, #fff); color: currentColor; font-weight: 600;
              box-shadow: 0 1px 2px rgba(20,32,56,.14), 0 4px 12px -6px rgba(20,32,56,.35), inset 0 1px 0 var(--g-edge, #fff); }
+  .rp-ctl { display: inline-flex; align-items: center; gap: .45rem; }
+  .rp-ctl > span { font-size: .7rem; font-weight: 600; color: var(--ink3); }
   .rp-pills { display: flex; flex-wrap: wrap; gap: .4rem; }
   .rp-pill { border: 1px solid var(--g-line, var(--rule2)); border-radius: 99px; background: var(--g-fill2, transparent);
              backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: inset 0 1px 0 var(--g-edge, transparent); }
@@ -216,12 +218,13 @@ JS = r"""
   }
   function heldAt(i) { return D.held[Math.max(i, 1) - 1]; }
   function share(h) { var s = 0; for (var q = 0; q < NT; q++) s += h[q] * D.w[q]; return s; }   // weight invested
-  var S = { i: N, playing: false, speed: 1, acc: 0, last: 0, raf: 0, target: null, preset: null, callT: 0, root: null };
+  var S = { i: N, playing: false, speed: 1, step: "m", acc: 0, last: 0, raf: 0, target: null, preset: null, callT: 0, root: null };
   var R = {}, io = null, ro = null, lastW = -1, lastEvTop = -1, prevHeld = null;
 
   function TPL() { return "<div class='rp-bar'>" +
       "<button class='rp-play' data-r='play' type='button'><svg viewBox='0 0 16 16' data-r='ico'></svg><span data-r='pt'>Play</span></button>" +
-      "<div class='rp-seg' role='group' aria-label='Speed'><button type='button' data-s='0.5'>0.5x</button><button type='button' data-s='1' class='on'>1x</button><button type='button' data-s='2'>2x</button><button type='button' data-s='4'>4x</button></div>" +
+      "<div class='rp-ctl'><span>Speed</span><div class='rp-seg' role='group' aria-label='Speed' data-r='spd'><button type='button' data-s='0.25'>0.25x</button><button type='button' data-s='0.5'>0.5x</button><button type='button' data-s='1' class='on'>1x</button><button type='button' data-s='2'>2x</button></div></div>" +
+      "<div class='rp-ctl'><span>Step</span><div class='rp-seg' role='group' aria-label='Step' data-r='stp'><button type='button' data-t='m' class='on'>Month</button><button type='button' data-t='q'>Quarter</button><button type='button' data-t='y'>Year</button></div></div>" +
       "<div class='rp-pills' data-r='pills'></div>" +
       "<div class='rp-date'><small>Month shown</small><b data-r='date'></b></div>" +
     "</div>" +
@@ -249,12 +252,17 @@ JS = r"""
       b.onclick = function () { jump(k); }; R.pills.appendChild(b);
     });
     var full = document.createElement("button"); full.type = "button"; full.className = "rp-pill"; full.textContent = "Full period";
-    full.onclick = function () { clearPreset(); S.i = 0; S.target = null; play(true); }; R.pills.appendChild(full);
+    full.onclick = function () { clearPreset(); S.target = null; set(0); play(true); }; R.pills.appendChild(full);
     R.play.onclick = function () { S.playing ? pause() : play(); };
-    root.querySelectorAll(".rp-seg button").forEach(function (b) {
-      b.onclick = function () { S.speed = +b.getAttribute("data-s");
-        root.querySelectorAll(".rp-seg button").forEach(function (x) { x.classList.toggle("on", x === b); }); };
-    });
+    // speed and step: one choice each (steps per second = BASE[step] * speed)
+    function seg(box, attr, fn) {
+      box.querySelectorAll("button").forEach(function (b) {
+        b.onclick = function () { fn(b.getAttribute(attr)); S.acc = 0;
+          box.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); };
+      });
+    }
+    seg(R.spd, "data-s", function (v) { S.speed = +v; });
+    seg(R.stp, "data-t", function (v) { S.step = v; });
     R.t0.textContent = lab(D.dates[0]); R.t1.textContent = lab(D.dates[N]);
     // timeline: drag / click / keys
     var drag = false;
@@ -286,7 +294,7 @@ JS = r"""
     if (io) io.disconnect();
     if (!G.auto && !reduce && window.IntersectionObserver) {
       io = new IntersectionObserver(function (es) {
-        es.forEach(function (e) { if (e.isIntersecting && !G.auto && alive()) { G.auto = true; io.disconnect(); S.i = 0; play(true); } });
+        es.forEach(function (e) { if (e.isIntersecting && !G.auto && alive()) { G.auto = true; io.disconnect(); set(0); play(true); } });
       }, { threshold: 0.35 });
       io.observe(root);
     }
@@ -299,23 +307,31 @@ JS = r"""
     R.play.setAttribute("aria-label", R.pt.textContent);
   }
   function play(keep) {
-    if (!keep && S.i >= N) S.i = 0;
+    if (!keep && S.i >= N) set(0);   // show the first month at once, not after the first step
     if (!keep) clearPreset();
     S.playing = true; S.acc = 0; S.last = performance.now(); icon();
     cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(tick);
   }
   function pause(quiet) { S.playing = false; cancelAnimationFrame(S.raf); if (!quiet) icon(); }
+  // Steps per second at 1x: month 4 (full period about a minute), quarter 2, year 1. A crisis preset always plays
+  // month by month at the chosen speed. Quarter and year steps land on calendar quarter / year ends.
+  var BASE = { m: 4, q: 2, y: 1 };
+  function next(i) {
+    var mod = S.target !== null || S.step === "m" ? 1 : S.step === "q" ? 3 : 12;
+    for (var k = i + 1; k < N; k++) if (+D.dates[k].slice(5, 7) % mod === 0) return k;
+    return N;
+  }
   function tick(now) {
     if (!alive() || !S.playing) return;
     var dt = Math.min(0.1, (now - S.last) / 1000); S.last = now;
-    var rate = S.target !== null ? 26 : 16 * S.speed;     // months per second
+    var rate = (S.target !== null ? BASE.m : BASE[S.step]) * S.speed;     // steps per second
     if (reduce) rate = 1e9;
     S.acc += dt * rate;
-    var step = Math.floor(S.acc);
+    var step = Math.min(N, Math.floor(S.acc));
     if (step > 0) {
-      S.acc -= step;
-      var to = Math.min(N, S.i + step);
-      if (S.target !== null && to >= S.target) { to = S.target; }
+      S.acc -= Math.floor(S.acc);
+      var to = S.i;
+      while (step-- > 0 && to < N) { to = next(to); if (S.target !== null && to >= S.target) { to = S.target; break; } }
       set(to);
       if (S.target !== null && S.i >= S.target) { var p = S.preset; S.target = null; pause(); showCall(p, true); return; }
       if (S.i >= N) { pause(); return; }
@@ -468,8 +484,12 @@ JS = r"""
     var dec = D.dec[Math.max(i, 1) - 1];
     R.tiles.forEach(function (T, j) {
       var on = !!h[j], was = prevHeld ? !!prevHeld[j] : on;
-      T.root.className = "rp-tile " + (on ? "in" : "out") + (on !== was && S.playing && !reduce ? " flip" : "");
-      if (on !== was && S.playing && !reduce) { (function (r) { setTimeout(function () { r.classList.remove("flip"); }, 720); })(T.root); }
+      // toggle only what changed: a running flip animation must not be cut by the next month's update
+      T.root.classList.toggle("in", on); T.root.classList.toggle("out", !on);
+      if (on !== was && S.playing && !reduce) {
+        clearTimeout(T.ft); T.root.classList.remove("flip"); void T.root.offsetWidth; T.root.classList.add("flip");
+        T.ft = setTimeout(function (r) { r.classList.remove("flip"); }, 720, T.root);
+      }
       T.st.textContent = on ? "Invested" : "In cash";
       var tk = D.tickers[j], px = D.px[tk], av = D.avg[tk], a = Math.max(0, dec - 23), pp = "", aa = "";
       while (a < dec && px[a] === null) a++;

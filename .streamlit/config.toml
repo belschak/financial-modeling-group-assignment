@@ -37,5 +37,8 @@ runOnSave = false
 gatherUsageStats = false
 
 [client]
+# Hide Streamlit's own toolbar menu (screencast, print, settings): not features of this app. Light / Dark is offered
+# in the sidebar instead.
+toolbarMode = "minimal"
 # Last line of defence: if anything ever escapes the app's own error handling, show only the error type.
 showErrorDetails = "type"
