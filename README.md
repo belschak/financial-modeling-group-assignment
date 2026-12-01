@@ -12,7 +12,7 @@ Streamlit app for the group assignment of **2270 Financial Modeling, Nova SBE (F
 | Fridolin Treibig | 78467 |
 
 **Live app:** https://financial-modeling-group-bp.streamlit.app
-**Notebook:** `FM-Group-BP-Backtest.ipynb`, submitted on Moodle together with the investor prospectus
+**Notebook:** [`FM-Group-BP-Backtest.ipynb`](FM-Group-BP-Backtest.ipynb), submitted on Moodle together with the investor prospectus
 
 ![Overview: the worst fall of the strategy against B1, B2 and B3, the client's target and ceiling, and every portfolio's fall from its previous high since 2005](docs/screenshot-overview.png)
 
@@ -122,6 +122,7 @@ SHA-256 hashes), `python tools/make_snapshot.py --from-notebook <notebook output
 
 | File | Purpose |
 |---|---|
+| `FM-Group-BP-Backtest.ipynb` | the submitted backtest notebook; writes `fm_lean.py` |
 | `app.py` | Streamlit page (UI only) |
 | `core.py` | turns sidebar choices into `fm_lean` calls |
 | `fm_lean.py` | the notebook's module, unchanged |
