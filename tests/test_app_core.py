@@ -105,3 +105,10 @@ def test_every_user_setting_runs_and_costs_lower_sharpe(data, bt):
 def test_defaults_have_enough_history_and_end_dec_2025(data):
     assert core.earliest_start(data, fl.TICKERS, 12, 2) == core.month_end(core.DEFAULTS["start"]) == core.month_end(core.FIRST_MONTH)
     assert dl.last_complete_month(data) == pd.Timestamp("2025-12-31")
+
+
+def test_prob_formatter_never_flat_zero_or_hundred():
+    """W1: no flat 0% or 100% at either end; one path out of 10,000 keeps its two decimals."""
+    n = 10_000
+    assert [core.prob(x, n) for x in (0, 1 / n, 9 / n, 0.001, 0.5, 0.9991, 1 - 1 / n, 1)] == [
+        "<0.01%", "0.01%", "0.09%", "0.1%", "50.0%", "99.91%", "99.99%", ">99.99%"]

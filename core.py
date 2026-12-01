@@ -59,6 +59,28 @@ def run(ui: dict, d: dict) -> dict:
     return bt
 
 
+def prob(p: float, n: int) -> str:
+    """Share of n simulated paths, as in the prospectus: none of them = "<" 1/n and all of them = ">" 1 - 1/n, never a
+    flat 0% or 100%; values within 0.1 pp of either end get two decimals, so a single path (0.01%) is not rounded away."""
+    if p is None or pd.isna(p):
+        return "n/a"
+    if p <= 0:
+        return f"<{1 / n:.2%}"
+    if p >= 1:
+        return f">{1 - 1 / n:.2%}"
+    return f"{p:.{2 if p < 0.001 or p > 0.999 else 1}%}"
+
+
+MARKET = "B3"   # the market index named in the prospectus: MSCI World in EUR
+
+
+def market_betas(bt: dict) -> dict:
+    """Beta of the strategy and of B1 against the market (B3 MSCI World): the same fm_lean.table, only measured
+    against B3 instead of the chosen benchmark. Not annualised."""
+    m = fl.table(bt, against=MARKET)
+    return {k: float(m.loc[k, "beta"]) for k in ("Strategy", "B1")}
+
+
 def windows(net: pd.DataFrame, spans, annualise: bool) -> pd.DataFrame:
     """Return of each portfolio over each window inside the sample: total (crises, notebook section 7) or compound
     a year (bull markets, section 8). Windows not fully inside the backtest period are left out."""
