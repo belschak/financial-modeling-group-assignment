@@ -111,9 +111,10 @@ CSS = """
   .src.line { border-top: 0; margin-top: .4rem; padding-top: 0; }
 
   /* tabs: separate pill buttons (each with its own border, a gap between them, a filled active pill), so the row never
-     reads as one sentence. Role-based selectors: they hold across Streamlit versions (1.58 locally, 1.67 on Cloud). */
+     reads as one sentence. Role-based selectors: they hold across Streamlit versions (1.58 locally: buttons; 1.67 on Cloud: react-aria divs). */
   [data-testid="stTabs"] [role="tablist"] { display: flex; flex-wrap: wrap; gap: .45rem; border: 0 !important; padding: 0 0 .2rem;
-    background: none; box-shadow: none; width: auto; max-width: 100%; overflow: visible; }
+    background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0;
+    width: auto; max-width: 100%; overflow: visible; }
   [data-testid="stTabs"] [data-baseweb="tab-highlight"], [data-testid="stTabs"] [data-baseweb="tab-border"] { display: none !important; }
   [data-testid="stTabs"] [role="tab"] { flex: none; margin: 0 !important; border-radius: 99px; padding: .42rem .95rem;
     border: 1px solid var(--g-line2, color-mix(in srgb, currentColor 22%, transparent));
