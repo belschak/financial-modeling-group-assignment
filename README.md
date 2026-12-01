@@ -45,8 +45,11 @@ In the sidebar you change the assumptions and every number recalculates:
 
 With the defaults the page shows the badge "Defaults: matches prospectus Table 1". It shows the six measures the
 brief requires (average return, volatility, Sharpe ratio, alpha with its t-statistic, information ratio and beta,
-beta not annualised) against the chosen benchmark. The information ratio appears in both forms: the regression form
-(alpha / residual volatility, the class definition) on the card, and the tracking-error form in the line below.
+beta not annualised). Return, volatility, Sharpe ratio, alpha and information ratio are compared with the chosen
+benchmark. The beta card shows two market betas, the strategy's and B1's, each against B3 MSCI World (1.0 = moves one
+for one with the world stock market); the beta against the chosen benchmark (Table 1) is in the line below the cards
+and in the metrics table. The information ratio appears in both forms: the regression form (alpha / residual
+volatility, the class definition) on the card, and the tracking-error form in the line below.
 
 Below a month-by-month replay of the rule, the full set of views (the prospectus keeps only a few): growth of 1 EUR for
 all four portfolios, falls with the crisis windows, rolling 36-month Sharpe ratio and beta, calendar-year returns of
