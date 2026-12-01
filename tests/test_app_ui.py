@@ -50,8 +50,9 @@ def test_market_beta_card_shows_strategy_and_b1_against_b3():
     import fm_lean as fl
     at = _app()
     m = fl.table(core.run(core.DEFAULTS, dl.load_snapshot()), against="B3")
-    card = _card(at, "Market beta of the strategy (vs B3 MSCI World)")
-    assert card.value == f"{m.loc['Strategy', 'beta']:.2f}" and card.delta == f"B1: {m.loc['B1', 'beta']:.2f}"
+    card = _card(at, "Market beta of the strategy (vs B3 MSCI World, EUR)")
+    assert card.value == f"{m.loc['Strategy', 'beta']:.2f}" == "0.23"   # fixed anchor: the snapshot run of 01.12.2026
+    assert card.delta == f"B1 vs market: {m.loc['B1', 'beta']:.2f}" == "B1 vs market: 0.50"
     assert not any(x.label.startswith("Beta vs") for x in at.metric)
     at.radio(key="bench").set_value("B2").run()   # the market betas do not depend on the chosen benchmark
     assert _card(at, "Market beta of the strategy").value == card.value
@@ -181,4 +182,5 @@ def test_outlook_never_shows_a_flat_zero_chance():
     row = mc.loc["Strategy (net)"]
     assert row["Chance of ending below start"] == "<0.01%" and row["Chance of a fall > 20% on the way"] == "0.01%"
     assert "<0.01% means none of the 10,000 paths did so" in _md(at)
-    assert not (mc == "0.0%").any().any()
+    flat = mc.apply(lambda c: c.astype(str).str.fullmatch(r"(0|100)(\.0+)?%"))
+    assert not flat.any().any(), mc

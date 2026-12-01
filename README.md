@@ -41,7 +41,7 @@ In the sidebar you change the assumptions and every number recalculates:
 | Trading cost (one-way) | 10 bps (fund level) | 0 to 100 bps (50 = retail stress case) |
 | Backtest period | Jan 2005 to Dec 2025 | Jan 2005 to the last complete month |
 | Sleeves | all six | any two or more (the others keep their proportions, scaled to 100%) |
-| Benchmark for alpha, beta, IR | B1 same mix | B1, B2 (60/40) or B3 (MSCI World) |
+| Benchmark for alpha, IR and the table beta | B1 same mix | B1, B2 (60/40) or B3 (MSCI World) |
 
 With the defaults the page shows the badge "Defaults: matches prospectus Table 1". It shows the six measures the
 brief requires (average return, volatility, Sharpe ratio, alpha with its t-statistic, information ratio and beta,

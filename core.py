@@ -59,6 +59,18 @@ def run(ui: dict, d: dict) -> dict:
     return bt
 
 
+def prob(p: float, n: int) -> str:
+    """Share of n simulated paths, as in the prospectus: none of them = "<" 1/n and all of them = ">" 1 - 1/n, never a
+    flat 0% or 100%; values within 0.1 pp of either end get two decimals, so a single path (0.01%) is not rounded away."""
+    if p is None or pd.isna(p):
+        return "n/a"
+    if p <= 0:
+        return f"<{1 / n:.2%}"
+    if p >= 1:
+        return f">{1 - 1 / n:.2%}"
+    return f"{p:.{2 if p < 0.001 or p > 0.999 else 1}%}"
+
+
 MARKET = "B3"   # the market index named in the prospectus: MSCI World in EUR
 
 

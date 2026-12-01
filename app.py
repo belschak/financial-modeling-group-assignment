@@ -465,7 +465,7 @@ with st.sidebar:
              format_func=lambda t: f"{t} · {core.NAMES[t]} · {fl.WEIGHTS[t]:.0%}",
              help="Target weights: 20% each for SPY, EFA, IEF and XLU, 10% each for DBC and GLD. Deselect a sleeve and "
                   "the others keep their proportions, scaled up to 100%. B1 always holds the same mix.")
-    html("<div class='sb-g'>Benchmark for alpha, beta and IR</div>")
+    html("<div class='sb-g'>Benchmark for alpha, IR and the table beta</div>")
     st.radio("Benchmark", list(core.BENCH), key="bench", label_visibility="collapsed",
              format_func=lambda b: core.BENCH[b],
              help="B1 holds the same sleeves, always invested: it isolates what the trend filter adds. B2 is the classic "
@@ -884,7 +884,8 @@ def mini_beta() -> str:
     return ("<div class='mbars mkt'>" + rows + "<div class='mkt-ax'><span></span><p><span>0</span>"
             f"<span style='left:{at1:.1f}%'>1 = market</span><span>{top:g}</span></p><span></span></div></div>"
             + _cap(f"At 1.0 a portfolio moves one for one with the MSCI World. Per 1.00 of the market's excess "
-                   f"return, the strategy moves {num(MB['Strategy'])} and B1 {num(MB['B1'])}."))
+                   f"return, the strategy moves {num(MB['Strategy'])} and B1 {num(MB['B1'])}"
+                   + ("; below 0 it tends to move against the market." if min(MB.values()) < 0 else ".")))
 
 
 sec_head("The six measures of the brief", f"How the strategy compares with {BL}",
@@ -913,7 +914,8 @@ with st.container(key="bento"):
         st.metric("Information ratio (regression)", num(S["information_ratio_regression"]), help=HELP["ir"])
         html(mini_ir())
     with c[2]:
-        st.metric("Market beta of the strategy (vs B3 MSCI World)", num(MB["Strategy"]), f"B1: {num(MB['B1'])}",
+        st.metric("Market beta of the strategy (vs B3 MSCI World, EUR)", num(MB["Strategy"]),
+                  f"B1 vs market: {num(MB['B1'])}",
                   delta_color="off", delta_arrow="off", help=HELP["beta"])
         html(mini_beta())
 
@@ -1145,11 +1147,6 @@ with t_mc, guard("The 10-year outlook"):
     mc = mc_cached(*ARGS, haircut, data)
     VL = core.MC_COLS[vs]
 
-    def prob(p):
-        """Share of paths, as in the prospectus: none of n paths = "<" 1/n, never a flat 0%; rare cases get two
-        decimals, so a single path (0.01%) is not rounded away to 0.0%."""
-        return f"<{1 / mc['n_sim']:.2%}" if p == 0 else pct(p, 2 if p < 0.001 else 1)
-
     with mc_slot:
         chart_head(f"{mc['initial']:,.0f} EUR over the next {mc['months'] // 12} years: range of outcomes",
                    f"Each of {mc['n_sim']:,} paths draws {mc['months']} months at random from the back-tested history "
@@ -1159,17 +1156,17 @@ with t_mc, guard("The 10-year outlook"):
     st.plotly_chart(charts.fan_chart({"Strategy": mc["bands"]["Strategy"], VL: mc["bands"][VL]},
                                      {"Strategy": LBL_S, VL: VL}, {"Strategy": pal["strategy"], VL: PCOL[vs]}, pal,
                                      "p10", "p90", mc["initial"]), width="stretch", config=CFG)
-    st.dataframe(pd.DataFrame([{"Portfolio": lbl if lbl != "Strategy" else LBL_S,
+    st.dataframe(pd.DataFrame([{"Portfolio": lbl if lbl != "Strategy" else LBL_S,   # chances first: seen on phones too
+                                "Chance of ending below start": core.prob(sm["prob_below_start"], mc["n_sim"]),
+                                "Chance of a fall > 20% on the way": core.prob(sm["prob_drawdown_over_20pct"], mc["n_sim"]),
                                 "Unfavourable (10th pct.)": f"{sm['p10']:,.0f}",
-                                "Median": f"{sm['p50']:,.0f}", "Favourable (90th pct.)": f"{sm['p90']:,.0f}",
-                                "Chance of ending below start": prob(sm["prob_below_start"]),
-                                "Chance of a fall > 20% on the way": prob(sm["prob_drawdown_over_20pct"])}
+                                "Median": f"{sm['p50']:,.0f}", "Favourable (90th pct.)": f"{sm['p90']:,.0f}"}
                                for lbl in mc["columns"] for sm in [mc["summary"][lbl]]]),
                  hide_index=True, width="stretch")
-    source(f"The strategy ends ahead of {core.BENCH['B2']} in {mc['summary']['prob_first_beats_second']:.0%} of the "
-           "paths. Bands: dark = middle 50% of paths, light = 10th to 90th percentile. Values in EUR, after the trading "
-           "costs you chose. "
-           + (f"{prob(0)} means none of the {mc['n_sim']:,} paths did so, not that it cannot happen. "
+    source(f"The strategy ends ahead of {core.BENCH['B2']} in "
+           f"{core.prob(mc['summary']['prob_first_beats_second'], mc['n_sim'])} of the paths. Bands: dark = middle 50% "
+           "of paths, light = 10th to 90th percentile. Values in EUR, after the trading costs you chose. "
+           + (f"{core.prob(0, mc['n_sim'])} means none of the {mc['n_sim']:,} paths did so, not that it cannot happen. "
               if any(mc["summary"][c][k] == 0 for c in mc["columns"] for k in ("prob_below_start", "prob_drawdown_over_20pct"))
               else "") + DISCLAIMER)
 

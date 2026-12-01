@@ -117,7 +117,7 @@ CSS = """
     width: auto; max-width: 100%; overflow: visible; }
   [data-testid="stTabs"] [data-baseweb="tab-highlight"], [data-testid="stTabs"] [data-baseweb="tab-border"] { display: none !important; }
   [data-testid="stTabs"] [role="tab"] { flex: none; margin: 0 !important; border-radius: 99px; padding: .42rem .95rem;
-    border: 1px solid var(--g-line2, color-mix(in srgb, currentColor 22%, transparent));
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
     background: linear-gradient(165deg, var(--g-fill), var(--g-fill2)); backdrop-filter: blur(18px) saturate(160%);
     -webkit-backdrop-filter: blur(18px) saturate(160%); box-shadow: inset 0 1px 0 var(--g-edge);
     transition: background .25s, border-color .25s, box-shadow .25s, color .25s; }
