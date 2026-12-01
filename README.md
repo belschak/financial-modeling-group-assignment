@@ -26,7 +26,7 @@ At each month-end a sleeve stays invested only while its price is above its 10-m
 otherwise its slice moves to euro cash. All returns are in EUR. Benchmarks: B1 the same mix always invested, B2 the
 classic 60/40, B3 the MSCI World (iShares Core MSCI World UCITS ETF, EUR).
 
-The page leads with crash protection, because the growth paths end close together and the difference is in the falls:
+The page leads with crash protection, because for this client the path matters as much as the end value:
 the worst fall of the strategy against all three benchmarks, the client's 10% target and 20% ceiling, and every
 portfolio's fall from its previous high since 2005. Then the four crises of the notebook (financial crisis, euro crisis,
 Covid, 2022) and, with a switch, the long bull markets where the strategy lags (2009-03 to 2020-01, 2023-2025).
@@ -41,7 +41,7 @@ In the sidebar you change the assumptions and every number recalculates:
 | Trading cost (one-way) | 10 bps (fund level) | 0 to 100 bps (50 = retail stress case) |
 | Backtest period | Jan 2005 to Dec 2025 | Jan 2005 to the last complete month |
 | Sleeves | all six | any two or more (the others keep their proportions, scaled to 100%) |
-| Benchmark for alpha, IR and the table beta | B1 same mix | B1, B2 (60/40) or B3 (MSCI World) |
+| Benchmark to compare with | B1 same mix | B1, B2 (60/40) or B3 (MSCI World) |
 
 With the defaults the page shows the badge "Defaults: matches prospectus Table 1". It shows the six measures the
 brief requires (average return, volatility, Sharpe ratio, alpha with its t-statistic, information ratio and beta,
@@ -95,7 +95,7 @@ MSCI World index plus the ETF's measured gap), the ECB Data Portal for the euro 
 
 Yahoo sometimes throttles shared cloud servers. The app then shows "Live data unavailable, showing snapshot as of
 ...", never a traceback, and uses `data/snapshot_inputs.csv`: the monthly inputs the notebook run itself exported, so
-offline defaults equal the notebook exactly. `data/results.json` is that run's results file, used only by the tests.
+offline defaults equal the notebook exactly. `data/results.json` is that run's results file, used by the tests and by the badge, which at the defaults checks the shown figures against it.
 Refresh both with `python tools/make_snapshot.py --from-notebook <notebook output folder>`. "Data source" in the
 sidebar selects the snapshot explicitly.
 
@@ -135,7 +135,7 @@ SHA-256 hashes), `python tools/make_snapshot.py --from-notebook <notebook output
 
 Strategy, client and conclusions were chosen by the group and discussed in regular group calls. We used Claude Code (Anthropic) as an assistant: to brainstorm and double-check our ideas against the published research, to help write and test the notebook and app code, and to help draft and lay out the prospectus text. We checked its outputs with 16 automated tests, a fresh Colab run, a second, separately written version of the backtest (same Table 1) and our own review of code, numbers and text against the notebook output.
 
-(The 16 automated tests and the Colab run refer to the submitted notebook; this repository adds 22 pytest tests for the app.)
+(The 16 automated tests and the Colab run refer to the submitted notebook; this repository adds 25 pytest tests for the app.)
 
 Educational project, not investment advice. Hypothetical back-tested results. Past performance does not predict
 future returns.

@@ -157,7 +157,7 @@ CSS = """
   .rp-feed li em.in { color: var(--ok); } .rp-feed li em.out { color: var(--ochre); }
   .rp-feed .none { color: var(--ink3); border-top: 1px solid var(--rule); padding: .3rem 0; }
   @keyframes rpIn { from { opacity: 0; transform: translateX(-8px); background: color-mix(in srgb, var(--acc) 14%, transparent); } }
-  .rp-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .7rem; margin-top: 1.3rem; }
+  .rp-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin-top: 1.3rem; }
   .rp-tile { position: relative; border-radius: 20px !important; padding: .8rem .9rem .75rem; overflow: hidden;
              transition: border-color .4s, background .4s, transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s; }
   .rp-tile:hover { transform: translateY(-2px); box-shadow: 0 12px 28px -20px rgba(0,0,0,.5); }
@@ -335,6 +335,7 @@ JS = r"""
     i = Math.max(0, Math.min(N, i | 0));
     if (hover) { if (S.hoverFrom === undefined) S.hoverFrom = S.i; } else S.hoverFrom = undefined;
     S.i = i; update(); icon();
+    if (S.callStay && i !== S.callI) hideCall();   // a crisis call-out belongs to its own month only
     if (S.playing) D.presets.forEach(function (p, k) { if (i === p.b && S.target === null) showCall(k, false); });
   }
 
@@ -346,10 +347,10 @@ JS = r"""
       D.bench + " <strong>" + pc(D.ddb[i]) + "</strong>.";
     var right = S.geo && S.geo.X(i) < S.geo.l + S.geo.w * 0.55;
     R.call.classList.toggle("right", !!right);
-    R.call.classList.add("on"); clearTimeout(S.callT);
+    R.call.classList.add("on"); clearTimeout(S.callT); S.callI = i; S.callStay = !!stay;
     if (!stay) S.callT = setTimeout(hideCall, 2600);
   }
-  function hideCall() { if (R.call) R.call.classList.remove("on"); clearTimeout(S.callT); }
+  function hideCall() { if (R.call) R.call.classList.remove("on"); clearTimeout(S.callT); S.callStay = false; }
 
   // ---------- geometry
   function nice(lo, hi, n) {
@@ -407,9 +408,9 @@ JS = r"""
       var tt = el("text", { x: l + w + 6, y: UY(-D.target) + 3.5, style: "fill:var(--ok);fill-opacity:1" }, uax); tt.textContent = "target";
       var tc = el("text", { x: l + w + 6, y: UY(-D.ceiling) + 3.5, style: "fill:var(--loss);fill-opacity:1" }, uax); tc.textContent = "ceiling";
     }
-    R.ua = el("path", { fill: C.loss, "fill-opacity": .22 }, u);
+    R.ua = el("path", { fill: C.strategy, "fill-opacity": .18 }, u);
     R.ub = el("path", { "class": "rp-ln", stroke: C.bench, "stroke-width": 1.4 }, u);
-    R.us = el("path", { "class": "rp-ln", stroke: C.loss, "stroke-width": 1.8 }, u);
+    R.us = el("path", { "class": "rp-ln", stroke: C.strategy, "stroke-width": 1.8 }, u);   // strategy blue, as everywhere else
     R.uc = el("line", { "class": "rp-cur", y1: ut, y2: ut + uh }, u);
     // timeline bars
     var tl = R.tls, TW = R.tl.clientWidth, TH = R.tl.clientHeight; tl.innerHTML = "";

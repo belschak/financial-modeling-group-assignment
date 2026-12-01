@@ -37,6 +37,13 @@ CSS = """
     100% { transform: translate3d(-3%, 3%, 0) rotate(-6deg) scale(1.02); } }
   [data-testid="stMain"], [data-testid="stSidebar"], [data-testid="stHeader"] { position: relative; z-index: 1; }
   [data-testid="stHeader"] { background: transparent; }
+  /* the header sits in its own band above the page, so the page is the screen minus the header: without this the
+     last 60 px (the end of the footer) could not be scrolled into view */
+  [data-testid="stMain"] { max-height: calc(100% - 3.75rem); }
+  /* radio circles: a visible ring when not selected (the dark sidebar hid them) */
+  [role="radiogroup"] label > div:first-child { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 45%, transparent); }
+  .st-key-bento [data-testid="stColumn"] { height: auto !important; }   /* cards grow with their text (no clipped line) */
+  .st-key-bento [data-testid="stElementContainer"]:last-child [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
   .block-container::before, .block-container::after, .rule-top { display: none !important; }
 
   /* type: one clean display face, sentence-case labels (no tracked caps) */
@@ -107,7 +114,7 @@ CSS = """
 
   /* charts and tables float on glass */
   [data-testid="stPlotlyChart"] { padding: 0; border-radius: var(--r-lg); overflow: hidden; }
-  [data-testid="stDataFrame"] { padding: .35rem; border-radius: var(--r-lg); overflow: hidden; }
+  [data-testid="stDataFrame"] { padding: .35rem; border-radius: var(--r-lg); overflow: hidden; box-sizing: border-box; max-width: 100%; }
   .src.line { border-top: 0; margin-top: .4rem; padding-top: 0; }
 
   /* tabs: separate pill buttons (each with its own border, a gap between them, a filled active pill), so the row never
@@ -245,10 +252,10 @@ STAGE = """
     --a1: #5AA9FF; --a2: #8CC8FF; --a3: #C2E1FF; --a4: #5FD3B8; --a5: #F5B544; --a6: #F7D594; }
   .stage, .rp-root.stage-dark {
     --stage-bg: #F6F9FD; color: #14213D;
-    --st-ink2: rgba(20,33,61,.74); --st-ink3: rgba(20,33,61,.56);
+    --st-ink2: rgba(20,33,61,.74); --st-ink3: rgba(20,33,61,.66);
     --g-fill: rgba(255,255,255,.78); --g-fill2: rgba(255,255,255,.5); --g-edge: rgba(255,255,255,1);
     --g-line: rgba(20,33,61,.10); --g-spec: rgba(255,255,255,.8); --g-thumb: #FFFFFF;
-    --acc: #2E68A8; --ok: #2E8B62; --ochre: #B07A1E; --loss: #C0434A;
+    --acc: #2E68A8; --ok: #237A52; --ochre: #9C6B1A; --loss: #B4434A;
     --st-bg: radial-gradient(70% 60% at 88% 0%, rgba(46,104,168,.16), transparent 62%),
              radial-gradient(55% 55% at 0% 100%, rgba(192,138,43,.10), transparent 62%),
              linear-gradient(165deg, #FFFFFF 0%, #F6F9FD 58%, #EDF2F9 100%);
@@ -264,7 +271,7 @@ STAGE = """
   }
   html[data-bp-theme="dark"] .stage, html[data-bp-theme="dark"] .rp-root.stage-dark {
     --stage-bg: #070A12; color: #E9EEF6;
-    --st-ink2: rgba(233,238,246,.76); --st-ink3: rgba(233,238,246,.56);
+    --st-ink2: rgba(233,238,246,.76); --st-ink3: rgba(233,238,246,.64);
     --g-fill: rgba(255,255,255,.07); --g-fill2: rgba(255,255,255,.025); --g-edge: rgba(255,255,255,.16);
     --g-line: rgba(255,255,255,.10); --g-spec: rgba(255,255,255,.18); --g-thumb: rgba(255,255,255,.15);
     --acc: #5AA9FF; --ok: #3EE6A4; --ochre: #F5B544; --loss: #FF6B6E;
@@ -412,6 +419,7 @@ STAGE = """
   .blc .cn { font-weight: 650; font-size: .98rem; letter-spacing: -.015em; }
   .blc .cs { font-size: .78rem; color: var(--ink2); line-height: 1.5; margin: .3rem 0 .8rem; }
   .blc .dv > div { grid-template-columns: 6.2rem minmax(0, 1fr) 3.6rem; font-size: .8rem; }
+  .crc .dv > div { grid-template-columns: 5.9rem minmax(0, 1fr) 3.3rem; }
   .st-key-bull [data-testid="stHorizontalBlock"] { align-items: stretch; }
   .st-key-bull [data-testid="stButtonGroup"] { margin: .5rem 0 .2rem; }
 
@@ -519,7 +527,7 @@ STAGE = """
     .stage .lede { font-size: 1rem; }
     .mega { font-size: 4.3rem; }
     .uw { margin-top: 1.6rem; } .uw-p { height: 180px; } .uw-c { display: none; }
-    .stage .dd-row { grid-template-columns: 5.4rem 1fr 3.7rem; gap: .5rem; }
+    .stage .dd-row { grid-template-columns: 6.4rem 1fr 3.7rem; gap: .5rem; }   /* "B3 MSCI World" in full */
     .stage .dd-v { font-size: .84rem; }
     .mega small { display: block; margin: .5rem 0 0; font-size: .2em; }
     .stg-orb { width: 26rem; height: 26rem; right: -12rem; top: -12rem; }
