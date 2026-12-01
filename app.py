@@ -207,9 +207,7 @@ st.markdown(
 
       /* sections */
       [data-testid="stTabs"] { margin-top: 1.4rem; }
-      [data-testid="stTabs"] [role="tablist"] { gap: 1.5rem; border-bottom: 1px solid var(--rule2); }
-      [data-testid="stTabs"] button[role="tab"] p { font-size: .74rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-      [data-testid="stTabs"] button[role="tab"][aria-selected="false"] p { color: var(--ink3); }
+      /* the tab row itself is styled in glass.py (separate pill buttons) */
       .ch { margin: 1.6rem 0 .1rem; }
       .ch-t { font-family: var(--serif); font-size: 1.22rem; font-weight: 600; line-height: 1.3; }
       .ch-s { font-size: .8rem; color: var(--ink3); margin-top: .2rem; line-height: 1.45; }
@@ -323,7 +321,6 @@ st.markdown(
         .st-key-kpis > [data-testid="stHorizontalBlock"] { gap: 0 !important; }
         .grp-h { margin-top: 1.2rem; }
         .eyebrow span:nth-child(3), .eyebrow span:nth-child(4) { display: none; }
-        [data-testid="stTabs"] [role="tablist"] { gap: 1rem; }
       }
     </style>
     """,
@@ -768,7 +765,9 @@ HELP = {
                  "returns), x 12. The t-statistic tells whether it is distinguishable from luck (roughly |t| > 2).",
     "ir": "Regression form (class definition, W3): alpha / volatility of the regression residuals, x sqrt(12). "
           "The tracking-error form is in the note below the figures.",
-    "beta": "Sensitivity to the benchmark: covariance / variance of monthly excess returns. Not annualised.",
+    "beta": "Sensitivity to the market, B3 MSCI World in EUR: covariance / variance of monthly excess returns. Not "
+            "annualised. At 1.0 a portfolio moves one for one with the world stock market. The beta against the "
+            "chosen benchmark is in the All metrics table below.",
 }
 
 # ---------------------------------------------------------------- the six required measures: a bento of glass cards
@@ -869,13 +868,23 @@ def mini_ir() -> str:
     return _arc(x, 0.5, "0.5", "0", "1", False) + _cap("Scale 0 to 1; 0.5 and above counts as high")
 
 
+MB = core.market_betas(bt)   # strategy and B1, each against the market (B3 MSCI World)
+
+
 def mini_beta() -> str:
-    x = S["beta"]
-    if x is None or pd.isna(x):
+    """Both market betas on one scale, with the market itself (beta 1) as a dashed line."""
+    if any(pd.isna(v) for v in MB.values()):
         return _cap("not available for these settings")
-    return (_arc(x / 1.5, 1 / 1.5, "1.0", "0", "1.5", True)
-            + _cap(f"At 1.0 it would move one for one with {B}; at {num(x)} it moves {num(x)} per 1.00 of "
-                   f"{B}'s excess return"))
+    top = max(1.5, math.ceil(max(MB.values()) * 4 + 1) / 4)
+    at1 = 1 / top * 100
+    rows = "".join(
+        f"<div><span>{lbl}</span><i><u style='width:{min(max(v, 0), top) / top * 100:.1f}%;background:{col}'></u>"
+        f"<s style='left:{at1:.1f}%'></s></i><b>{num(v)}</b></div>"
+        for lbl, v, col in (("Strategy", MB["Strategy"], "var(--c-s)"), ("B1", MB["B1"], CV["B1"])))
+    return ("<div class='mbars mkt'>" + rows + "<div class='mkt-ax'><span></span><p><span>0</span>"
+            f"<span style='left:{at1:.1f}%'>1 = market</span><span>{top:g}</span></p><span></span></div></div>"
+            + _cap(f"At 1.0 a portfolio moves one for one with the MSCI World. Per 1.00 of the market's excess "
+                   f"return, the strategy moves {num(MB['Strategy'])} and B1 {num(MB['B1'])}."))
 
 
 sec_head("The six measures of the brief", f"How the strategy compares with {BL}",
@@ -893,7 +902,8 @@ with st.container(key="bento"):
     with c[2]:
         st.metric("Sharpe ratio", num(S["sharpe"]), f"{d_sh:+.2f} vs {B}", help=HELP["sharpe"])
         html(mini_sharpe())
-    html(f"<div class='grp-h'><span>Relative to the benchmark</span><span>{BL}</span></div>")
+    html(f"<div class='grp-h'><span>Relative to the benchmark</span><span>Alpha and IR vs {BL}; beta vs the market, "
+         f"{core.BENCH[core.MARKET]}</span></div>")
     c = st.columns([1, 1, 1.55], gap="small")
     with c[0]:
         st.metric(f"Alpha p.a. vs {B}", pct(S["alpha_ann"]), f"t = {num(S['alpha_t'])}", delta_color="off",
@@ -903,7 +913,8 @@ with st.container(key="bento"):
         st.metric("Information ratio (regression)", num(S["information_ratio_regression"]), help=HELP["ir"])
         html(mini_ir())
     with c[2]:
-        st.metric(f"Beta vs {B}", num(S["beta"]), help=HELP["beta"])
+        st.metric("Market beta of the strategy (vs B3 MSCI World)", num(MB["Strategy"]), f"B1: {num(MB['B1'])}",
+                  delta_color="off", delta_arrow="off", help=HELP["beta"])
         html(mini_beta())
 
 
@@ -926,7 +937,8 @@ def ir_te_line(x):
 html(f"<div class='foot-n'>Information ratio in both forms. Regression (alpha / residual volatility, the class "
      f"definition): <b>{num(S['information_ratio_regression'])}</b>, {ir_reg_line(S['information_ratio_regression'])}. "
      f"Tracking error (return above {B} / volatility of that difference): <b>{num(S['information_ratio'])}</b>, "
-     f"{ir_te_line(S['information_ratio'])}. Beta is not annualised.</div>")
+     f"{ir_te_line(S['information_ratio'])}. The strategy's beta against {B}: <b>{num(S['beta'])}</b> (All metrics "
+     "table); betas are not annualised.</div>")
 
 SRC = "Source: Yahoo Finance (adjusted close, dividends reinvested), ECB, FRED; group calculations."
 
@@ -1132,6 +1144,12 @@ with t_mc, guard("The 10-year outlook"):
                               key="mc_vs") or "B2"
     mc = mc_cached(*ARGS, haircut, data)
     VL = core.MC_COLS[vs]
+
+    def prob(p):
+        """Share of paths, as in the prospectus: none of n paths = "<" 1/n, never a flat 0%; rare cases get two
+        decimals, so a single path (0.01%) is not rounded away to 0.0%."""
+        return f"<{1 / mc['n_sim']:.2%}" if p == 0 else pct(p, 2 if p < 0.001 else 1)
+
     with mc_slot:
         chart_head(f"{mc['initial']:,.0f} EUR over the next {mc['months'] // 12} years: range of outcomes",
                    f"Each of {mc['n_sim']:,} paths draws {mc['months']} months at random from the back-tested history "
@@ -1144,13 +1162,16 @@ with t_mc, guard("The 10-year outlook"):
     st.dataframe(pd.DataFrame([{"Portfolio": lbl if lbl != "Strategy" else LBL_S,
                                 "Unfavourable (10th pct.)": f"{sm['p10']:,.0f}",
                                 "Median": f"{sm['p50']:,.0f}", "Favourable (90th pct.)": f"{sm['p90']:,.0f}",
-                                "Chance of ending below start": pct(sm["prob_below_start"]),
-                                "Chance of a fall > 20% on the way": pct(sm["prob_drawdown_over_20pct"])}
+                                "Chance of ending below start": prob(sm["prob_below_start"]),
+                                "Chance of a fall > 20% on the way": prob(sm["prob_drawdown_over_20pct"])}
                                for lbl in mc["columns"] for sm in [mc["summary"][lbl]]]),
                  hide_index=True, width="stretch")
     source(f"The strategy ends ahead of {core.BENCH['B2']} in {mc['summary']['prob_first_beats_second']:.0%} of the "
            "paths. Bands: dark = middle 50% of paths, light = 10th to 90th percentile. Values in EUR, after the trading "
-           f"costs you chose. {DISCLAIMER}")
+           "costs you chose. "
+           + (f"{prob(0)} means none of the {mc['n_sim']:,} paths did so, not that it cannot happen. "
+              if any(mc["summary"][c][k] == 0 for c in mc["columns"] for k in ("prob_below_start", "prob_drawdown_over_20pct"))
+              else "") + DISCLAIMER)
 
 with t_method, guard("The method note"):
     st.markdown(f"""

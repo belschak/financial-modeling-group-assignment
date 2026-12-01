@@ -110,16 +110,24 @@ CSS = """
   [data-testid="stDataFrame"] { padding: .35rem; border-radius: var(--r-lg); overflow: hidden; }
   .src.line { border-top: 0; margin-top: .4rem; padding-top: 0; }
 
-  /* tabs: an iOS segmented control */
-  [data-testid="stTabs"] [role="tablist"] { gap: .2rem; border: 1px solid var(--g-line); border-radius: 99px; padding: .28rem;
-    background: linear-gradient(165deg, var(--g-fill), var(--g-fill2)); backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 1px 0 var(--g-edge), var(--g-shadow); width: fit-content; max-width: 100%; }
+  /* tabs: separate pill buttons (each with its own border, a gap between them, a filled active pill), so the row never
+     reads as one sentence. Role-based selectors: they hold across Streamlit versions (1.58 locally, 1.67 on Cloud). */
+  [data-testid="stTabs"] [role="tablist"] { display: flex; flex-wrap: wrap; gap: .45rem; border: 0 !important; padding: 0 0 .2rem;
+    background: none; box-shadow: none; width: auto; max-width: 100%; overflow: visible; }
   [data-testid="stTabs"] [data-baseweb="tab-highlight"], [data-testid="stTabs"] [data-baseweb="tab-border"] { display: none !important; }
-  [data-testid="stTabs"] button[role="tab"] { border-radius: 99px; padding: .45rem 1rem; transition: background .3s, box-shadow .3s; }
-  [data-testid="stTabs"] button[role="tab"] p { text-transform: none; letter-spacing: -.005em; font-size: .86rem; font-weight: 550; }
-  [data-testid="stTabs"] button[role="tab"][aria-selected="true"] { background: var(--g-thumb);
-    box-shadow: 0 1px 2px rgba(20,32,56,.12), 0 6px 16px -8px rgba(20,32,56,.35), inset 0 1px 0 var(--g-edge); }
-  [data-testid="stTabs"] button[role="tab"][aria-selected="true"] p { color: currentColor; }
+  [data-testid="stTabs"] [role="tab"] { flex: none; margin: 0 !important; border-radius: 99px; padding: .42rem .95rem;
+    border: 1px solid var(--g-line2, color-mix(in srgb, currentColor 22%, transparent));
+    background: linear-gradient(165deg, var(--g-fill), var(--g-fill2)); backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%); box-shadow: inset 0 1px 0 var(--g-edge);
+    transition: background .25s, border-color .25s, box-shadow .25s, color .25s; }
+  [data-testid="stTabs"] [role="tab"] p { text-transform: none; letter-spacing: -.005em; font-size: .86rem; font-weight: 550;
+    white-space: nowrap; color: var(--ink2); }
+  [data-testid="stTabs"] [role="tab"]:hover { border-color: color-mix(in srgb, var(--acc) 55%, transparent); }
+  [data-testid="stTabs"] [role="tab"]:hover p { color: currentColor; }
+  [data-testid="stTabs"] [role="tab"]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  [data-testid="stTabs"] [role="tab"][aria-selected="true"] { background: var(--acc); border-color: var(--acc);
+    box-shadow: 0 1px 2px rgba(20,32,56,.15), 0 8px 18px -10px color-mix(in srgb, var(--acc) 90%, transparent); }
+  [data-testid="stTabs"] [role="tab"][aria-selected="true"] p { color: #fff !important; }
 
   /* sidebar: frosted */
   [data-testid="stSidebar"] { background: linear-gradient(180deg, var(--g-fill), var(--g-fill2)) !important;
@@ -174,8 +182,9 @@ CSS = """
     .big { font-size: 2.6rem; }
     .st-key-kpis [data-testid="stColumn"]:has([data-testid="stHorizontalBlock"]) { padding: .8rem .7rem .2rem; }
     .st-key-kpis [data-testid="stMetricValue"] > div { font-size: 1.6rem; }
-    [data-testid="stTabs"] [role="tablist"] { width: auto; overflow-x: auto; scrollbar-width: none; }
-    [data-testid="stTabs"] button[role="tab"] { padding: .4rem .75rem; flex: none; }
+    [data-testid="stTabs"] [role="tablist"] { gap: .4rem; }
+    [data-testid="stTabs"] [role="tab"] { padding: .38rem .75rem; }
+    [data-testid="stTabs"] [role="tab"] p { font-size: .82rem; }
     .eyebrow > span:nth-child(2) { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { [data-testid="stAppViewContainer"]::before { animation: none; } }
@@ -429,7 +438,8 @@ STAGE = """
   .st-key-bento [data-testid="stMetricLabel"] p { font-size: .84rem; color: var(--ink2); }
   .st-key-bento [data-testid="stMetricValue"] > div { font-family: var(--serif); font-size: 2.7rem; font-weight: 680; letter-spacing: -.055em; line-height: 1.05; }
   .st-key-bento [data-testid="stColumn"]:has(.mv.g) [data-testid="stMetricValue"] > div,
-  .st-key-bento [data-testid="stColumn"]:has(.ndl) [data-testid="stMetricValue"] > div { font-size: 3.5rem; }
+  .st-key-bento [data-testid="stColumn"]:has(.ndl) [data-testid="stMetricValue"] > div,
+  .st-key-bento [data-testid="stColumn"]:has(.mkt) [data-testid="stMetricValue"] > div { font-size: 3.5rem; }
   .mv { display: block; width: 100%; height: 64px; overflow: visible; margin-top: .45rem; }
   .mv.g { height: 92px; }
   .mv .ln { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round;
@@ -467,6 +477,13 @@ STAGE = """
   .tg > div { position: relative; height: 1.1rem; font-size: .68rem; color: var(--ink3); margin-top: .35rem; }
   .tg > div span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
   .tg > div span:first-child { left: 0; transform: none; } .tg > div span:last-child { right: 0; transform: none; }
+  .mkt { margin-top: 1.2rem; }
+  .mkt i { position: relative; overflow: visible; }
+  .mkt s { position: absolute; top: -.32rem; bottom: -.32rem; width: 0; border-left: 2px dashed color-mix(in srgb, currentColor 55%, transparent); }
+  .mkt .mkt-ax { margin-top: -.25rem; }
+  .mkt .mkt-ax p { position: relative; height: 1.1rem; margin: 0; font-size: .68rem; color: var(--ink3); }
+  .mkt .mkt-ax p span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .mkt .mkt-ax p span:first-child { left: 0; transform: none; } .mkt .mkt-ax p span:last-child { right: 0; transform: none; }
   .mcap { font-size: .74rem; color: var(--ink3); margin-top: .5rem; line-height: 1.4; }
 
   /* replay: the cinematic dark stage */
@@ -511,11 +528,13 @@ STAGE = """
     .st-key-bento [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: .7rem !important; }
     .st-key-bento [data-testid="stColumn"] { min-width: calc(50% - .35rem) !important; width: calc(50% - .35rem) !important;
       flex: 1 1 calc(50% - .35rem) !important; padding: .95rem .95rem .85rem; border-radius: 22px; }
-    .st-key-bento [data-testid="stColumn"]:has(.mv.g), .st-key-bento [data-testid="stColumn"]:has(.ndl) {
+    .st-key-bento [data-testid="stColumn"]:has(.mv.g), .st-key-bento [data-testid="stColumn"]:has(.ndl),
+    .st-key-bento [data-testid="stColumn"]:has(.mkt) {
       min-width: 100% !important; width: 100% !important; flex-basis: 100% !important; }
     .st-key-bento [data-testid="stMetricValue"] > div { font-size: 2.1rem; }
     .st-key-bento [data-testid="stColumn"]:has(.mv.g) [data-testid="stMetricValue"] > div,
-    .st-key-bento [data-testid="stColumn"]:has(.ndl) [data-testid="stMetricValue"] > div { font-size: 2.8rem; }
+    .st-key-bento [data-testid="stColumn"]:has(.ndl) [data-testid="stMetricValue"] > div,
+  .st-key-bento [data-testid="stColumn"]:has(.mkt) [data-testid="stMetricValue"] > div { font-size: 2.8rem; }
     .st-key-bento [data-testid="stMetricLabel"] p { font-size: .76rem; }
     .mbars > div { grid-template-columns: 3.4rem minmax(0, 1fr) 2.6rem; gap: .4rem; font-size: .72rem; }
     .mv.arc { height: 84px; }

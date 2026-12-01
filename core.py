@@ -59,6 +59,16 @@ def run(ui: dict, d: dict) -> dict:
     return bt
 
 
+MARKET = "B3"   # the market index named in the prospectus: MSCI World in EUR
+
+
+def market_betas(bt: dict) -> dict:
+    """Beta of the strategy and of B1 against the market (B3 MSCI World): the same fm_lean.table, only measured
+    against B3 instead of the chosen benchmark. Not annualised."""
+    m = fl.table(bt, against=MARKET)
+    return {k: float(m.loc[k, "beta"]) for k in ("Strategy", "B1")}
+
+
 def windows(net: pd.DataFrame, spans, annualise: bool) -> pd.DataFrame:
     """Return of each portfolio over each window inside the sample: total (crises, notebook section 7) or compound
     a year (bull markets, section 8). Windows not fully inside the backtest period are left out."""

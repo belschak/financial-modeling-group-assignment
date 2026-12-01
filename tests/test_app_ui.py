@@ -38,7 +38,23 @@ def test_default_cards_equal_prospectus_table1_and_badge():
     assert _card(at, "Sharpe ratio").value == f"{S['sharpe']:.2f}"
     alpha = _card(at, "Alpha p.a. vs B1")
     assert alpha.value == f"{S['alpha_ann']:.1%}" and alpha.delta == f"t = {S['alpha_t']:.2f}"
-    assert _card(at, "Beta vs B1").value == f"{S['beta']:.2f}"   # not annualised
+    md = _md(at)   # the beta vs B1 of Table 1 stays on the page (note below the cards, All metrics table)
+    assert f"The strategy's beta against B1: <b>{S['beta']:.2f}</b>" in md
+    tbl = next(d.value for d in at.dataframe if "Measure" in d.value.columns)
+    assert tbl.set_index("Measure").loc["Beta (vs B1, not annualised)", "Strategy (net)"] == f"{S['beta']:.2f}"
+
+
+def test_market_beta_card_shows_strategy_and_b1_against_b3():
+    """Group decision (A1): the beta card shows two market betas, strategy and B1, each against B3 MSCI World."""
+    import core
+    import fm_lean as fl
+    at = _app()
+    m = fl.table(core.run(core.DEFAULTS, dl.load_snapshot()), against="B3")
+    card = _card(at, "Market beta of the strategy (vs B3 MSCI World)")
+    assert card.value == f"{m.loc['Strategy', 'beta']:.2f}" and card.delta == f"B1: {m.loc['B1', 'beta']:.2f}"
+    assert not any(x.label.startswith("Beta vs") for x in at.metric)
+    at.radio(key="bench").set_value("B2").run()   # the market betas do not depend on the chosen benchmark
+    assert _card(at, "Market beta of the strategy").value == card.value
 
 
 def test_both_information_ratios_shown():
@@ -86,7 +102,7 @@ def test_period_and_benchmark_keep_each_other():
     at.select_slider(key="period_0").set_range("2010-01", "2020-12").run()
     at.radio(key="bench").set_value("B3").run()
     assert at.session_state["period_0"] == ("2010-01", "2020-12")
-    assert any(m.label == "Beta vs B3" for m in at.metric)
+    assert any(m.label == "Alpha p.a. vs B3" for m in at.metric)
 
 
 def test_long_window_keeps_the_2005_start():
@@ -156,3 +172,13 @@ def test_live_failure_falls_back_to_snapshot_with_notice(monkeypatch):
     monkeypatch.setattr(dl, "load_live", lambda *a, **k: calls.append(1) or real(*a, **k))
     at.select_slider(key="cost_bps").set_value(25).run()
     assert not at.exception and calls == []   # a failed download is remembered; clicks do not retry it
+
+
+def test_outlook_never_shows_a_flat_zero_chance():
+    """W1: none of the 10,000 paths = "<0.01%" with a note; a single path = "0.01%", not rounded away to 0.0%."""
+    at = _app()
+    mc = next(d.value for d in at.dataframe if "Chance of ending below start" in d.value.columns).set_index("Portfolio")
+    row = mc.loc["Strategy (net)"]
+    assert row["Chance of ending below start"] == "<0.01%" and row["Chance of a fall > 20% on the way"] == "0.01%"
+    assert "<0.01% means none of the 10,000 paths did so" in _md(at)
+    assert not (mc == "0.0%").any().any()
