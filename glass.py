@@ -146,6 +146,9 @@ CSS = """
   [data-testid="stSidebar"] .sb-g { border-top-color: var(--g-line); }
   [data-testid="stSidebar"] .sb-e { color: var(--acc) !important; }
   [data-testid="stBaseButton-primary"] { border-radius: 99px; box-shadow: 0 8px 20px -10px rgba(46,104,168,.9), inset 0 1px 0 rgba(255,255,255,.35); }
+  html[data-bp-theme="dark"] [data-testid="stBaseButton-primary"] { background: #2E68A8 !important; border-color: #2E68A8 !important; color: #fff !important; }
+  html[data-bp-theme="dark"] [data-testid="stBaseButton-primary"] * { color: #fff !important; }
+  [data-testid="stCheckbox"] label *, [data-testid="stToggle"] label * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
   [data-testid="stExpander"] details { border-radius: var(--r-md); border-color: var(--g-line); background: var(--g-fill2); }
   [data-testid="stAlert"] { border-radius: var(--r-lg); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 

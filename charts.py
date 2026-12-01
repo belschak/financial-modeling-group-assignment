@@ -79,9 +79,11 @@ def drawdowns(dd: dict[str, pd.Series], styles: dict[str, dict], p: dict, target
     """Fall from the previous high of every portfolio (notebook F2): the strategy filled, the client's target and
     ceiling as lines, the notebook's crisis windows shaded."""
     fig = go.Figure()
-    for a, b, lbl in bands or []:
-        fig.add_vrect(x0=a, x1=b, fillcolor="rgba(192,138,43,0.09)", line_width=0, layer="below",
-                      annotation_text=lbl, annotation_position="top left", annotation_font=dict(size=10, color=_ink(p["b1"])))
+    for a, b, _lbl in bands or []:   # the windows are named in the caption above the chart (labels collided on phones)
+        fig.add_vrect(x0=a, x1=b, fillcolor="rgba(192,138,43,0.09)", line_width=0, layer="below")
+    for lvl, txt, col, dash in ((ceiling, "ceiling", p["loss"], "solid"), (target, "client target", p["ok"], "dash")):
+        fig.add_trace(go.Scatter(x=[None], y=[None], name=f"{txt} -{lvl:.0%}", mode="lines", hoverinfo="skip",
+                                 line=dict(color=col, width=1, dash=dash)))   # legend entry only, the line is an hline
     first = next(iter(dd))
     for name, s in reversed(list(dd.items())):
         st = styles[name]
@@ -91,11 +93,11 @@ def drawdowns(dd: dict[str, pd.Series], styles: dict[str, dict], p: dict, target
                                  fill="tozeroy" if is_s else None, fillcolor=_rgba(st["color"], 0.16) if is_s else None,
                                  hovertemplate="%{y:.1%}"))
     for lvl, txt, col, dash in ((target, "client target", p["ok"], "dash"), (ceiling, "ceiling", p["loss"], "solid")):
-        fig.add_hline(y=-lvl, line=dict(color=col, width=1, dash=dash), annotation_text=f"{txt} -{lvl:.0%}",
-                      annotation_position="bottom left", annotation_font=dict(size=10, color=col))   # 2005-06: no line there
+        fig.add_hline(y=-lvl, line=dict(color=col, width=1, dash=dash))   # named in the legend, not on the line
     fig = _layout(fig, p, "Fall from previous high", height=400, yfmt=".0%")
     floor = min(min(float(s.min()) for s in dd.values()), -ceiling) * 1.08
-    fig.update_yaxes(range=[floor, -0.09 * floor])   # a strip above 0% for the crisis names, clear of the lines
+    fig.update_yaxes(range=[floor, -0.09 * floor])   # a strip above 0% keeps the lines clear of the legend
+    fig.update_xaxes(type="date")   # the legend-only traces come first and would make plotly guess a numeric axis
     fig.update_layout(legend=dict(traceorder="reversed"), margin=dict(t=64))
     return fig
 
