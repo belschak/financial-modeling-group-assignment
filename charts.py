@@ -10,9 +10,17 @@ import plotly.graph_objects as go
 # rerun behind a theme switch, so colours must not depend on it). Hues follow design-tokens.md; the navy
 # is lifted one step so it keeps >= 3:1 contrast on the dark background too.
 PALETTE = dict(muted="rgba(128,138,155,1)", strategy="#3A76BE", b1="#C08A2B", b2="#8A94A6", b3="#3F8A78",
-               loss="#B4474A", ok="#2E8B62", grid="rgba(128,138,155,0.22)", paper="rgba(0,0,0,0)",
+               loss="#B4474A", ok="#237A52", grid="rgba(128,138,155,0.22)", paper="rgba(0,0,0,0)",
                assets=["#2E68A8", "#5B93C8", "#8DB6DA", "#3F8A78", "#C08A2B", "#D9B256"], cash="rgba(150,165,185,0.45)")
 FONT = "Inter, -apple-system, Segoe UI, sans-serif"
+# Chart TEXT (ticks, titles, end labels) in darker shades of the line colours: >= 4.5:1 on the white page (the
+# default theme) and >= 3:1 on the dark one. One palette serves both themes, so both cannot reach 4.5:1.
+TEXT = "#646E80"
+INK = {"#C08A2B": "#8A6116", "#8A94A6": "#636D7C", "#3F8A78": "#357A66", "#2E8B62": "#237A52"}
+
+
+def _ink(col: str) -> str:
+    return INK.get(col, col)
 
 
 def _layout(fig: go.Figure, p: dict, ytitle: str, height: int = 380, yfmt: str | None = None, log: bool = False):
@@ -26,10 +34,10 @@ def _layout(fig: go.Figure, p: dict, ytitle: str, height: int = 380, yfmt: str |
                     entrywidth=168, entrywidthmode="pixels", font=dict(size=12), itemwidth=40),
     )
     fig.update_xaxes(showgrid=False, showline=True, linecolor=p["grid"], linewidth=1, ticks="outside",
-                     tickcolor=p["grid"], ticklen=4, tickfont=dict(color=p["muted"], size=11))
-    fig.update_yaxes(title=dict(text=ytitle, font=dict(color=p["muted"], size=11), standoff=8), showgrid=True,
+                     tickcolor=p["grid"], ticklen=4, tickfont=dict(color=TEXT, size=11))
+    fig.update_yaxes(title=dict(text=ytitle, font=dict(color=TEXT, size=11), standoff=8), showgrid=True,
                      gridcolor=p["grid"], griddash="dot", zeroline=False, tickformat=yfmt,
-                     tickfont=dict(color=p["muted"], size=11), type="log" if log else "linear")
+                     tickfont=dict(color=TEXT, size=11), type="log" if log else "linear")
     return fig
 
 
@@ -53,12 +61,15 @@ def cumulative(wealth: dict[str, pd.Series], styles: dict[str, dict], p: dict, l
         y = y if prev is None else min(y, prev - gap)
         prev = y
         fig.add_annotation(x=x, y=y, text=f"<b>{v:.2f}</b>", showarrow=False, xanchor="left", xshift=6,
-                           font=dict(color=col, size=11))
+                           font=dict(color=_ink(col), size=11))
     fig.add_hline(y=1.0, line=dict(color=p["muted"], width=1, dash="dot"))
     fig = _layout(fig, p, "Growth of 1 (start = 1.00)", log=log)
     fig.update_layout(margin=dict(r=58))
     if log:   # labelled ticks only (as in the notebook's F1), no unlabelled minor ticks such as "7 8 9 1 2"
-        vals = [v for v in (0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16) if 10 ** lo / 1.1 <= v <= 10 ** hi * 1.1]
+        inside = lambda grid: [v for v in grid if 10 ** lo / 1.1 <= v <= 10 ** hi * 1.1]
+        vals = inside((0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 16))
+        if len(vals) < 3:   # a short period: a finer grid, so the axis never has a single tick
+            vals = inside((0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 2))
         fig.update_yaxes(tickvals=vals, ticktext=[f"{v:g}" for v in vals], minor=dict(showgrid=False))
     return fig
 
@@ -70,7 +81,7 @@ def drawdowns(dd: dict[str, pd.Series], styles: dict[str, dict], p: dict, target
     fig = go.Figure()
     for a, b, lbl in bands or []:
         fig.add_vrect(x0=a, x1=b, fillcolor="rgba(192,138,43,0.09)", line_width=0, layer="below",
-                      annotation_text=lbl, annotation_position="top left", annotation_font=dict(size=10, color=p["b1"]))
+                      annotation_text=lbl, annotation_position="top left", annotation_font=dict(size=10, color=_ink(p["b1"])))
     first = next(iter(dd))
     for name, s in reversed(list(dd.items())):
         st = styles[name]
@@ -83,6 +94,8 @@ def drawdowns(dd: dict[str, pd.Series], styles: dict[str, dict], p: dict, target
         fig.add_hline(y=-lvl, line=dict(color=col, width=1, dash=dash), annotation_text=f"{txt} -{lvl:.0%}",
                       annotation_position="bottom left", annotation_font=dict(size=10, color=col))   # 2005-06: no line there
     fig = _layout(fig, p, "Fall from previous high", height=400, yfmt=".0%")
+    floor = min(min(float(s.min()) for s in dd.values()), -ceiling) * 1.08
+    fig.update_yaxes(range=[floor, -0.09 * floor])   # a strip above 0% for the crisis names, clear of the lines
     fig.update_layout(legend=dict(traceorder="reversed"), margin=dict(t=64))
     return fig
 
@@ -115,18 +128,18 @@ def cost_curve(grid: pd.DataFrame, chosen: float, breakevens: dict, styles: dict
                                  line=dict(color=st["color"], width=2.6 if k == "Strategy" else 1.6, dash=st.get("dash")),
                                  hovertemplate="%{y:" + yfmt + "}"))
     fig.add_vline(x=chosen, line=dict(color=p["muted"], width=1, dash="dot"),
-                  annotation_text="your setting", annotation_position="top left", annotation_font_color=p["muted"])
+                  annotation_text="your setting", annotation_position="top left", annotation_font_color=TEXT)
     for b, be in breakevens.items():   # cost at which the strategy's CAGR falls to that benchmark's (F5)
         if be is not None and be <= grid.index.max():
             col = styles[labels[b]]["color"]
             fig.add_vline(x=be, line=dict(color=col, width=1.2, dash="dash"),
                           annotation_text=f"breakeven vs {b}: {be:.0f} bps", annotation_position="bottom right",
-                          annotation_font_color=col)
+                          annotation_font_color=_ink(col))
     fig = _layout(fig, p, ytitle, height=380, yfmt=yfmt)
     lo_, hi_ = float(grid.min().min()), float(grid.max().max())
     fig.update_yaxes(range=[lo_ - 0.05 * (hi_ - lo_), hi_ + 0.16 * (hi_ - lo_)])   # room for "your setting" on top
     fig.update_layout(legend=dict(traceorder="reversed"), margin=dict(t=64))
-    fig.update_xaxes(title=dict(text="One-way trading cost (basis points)", font=dict(color=p["muted"], size=12)))
+    fig.update_xaxes(title=dict(text="One-way trading cost (basis points)", font=dict(color=TEXT, size=12)))
     return fig
 
 
@@ -149,7 +162,7 @@ def annual_heatmap(annual: pd.DataFrame, labels: list[str], p: dict) -> go.Figur
                                font=dict(size=12, color="#FFFFFF" if white else "#14213D"))
     fig = _layout(fig, p, "", height=60 + 28 * len(annual))
     fig.update_layout(hovermode="closest", margin=dict(l=8, r=8, t=48, b=8))
-    fig.update_xaxes(side="top", showline=False, ticks="", tickfont=dict(size=12, color=p["muted"]),
+    fig.update_xaxes(side="top", showline=False, ticks="", tickfont=dict(size=12, color=TEXT),
                      tickvals=list(labels), ticktext=[l.replace(" ", "<br>", 1) for l in labels])   # 2 lines
     fig.update_yaxes(autorange="reversed", showgrid=False, ticks="", type="category")
     return fig
@@ -179,7 +192,8 @@ def fan_chart(bands: dict, labels: dict, colors: dict, p: dict, lo: str, hi: str
     fig.add_hline(y=initial, line=dict(color=p["muted"], width=1, dash="dot"))
     fig = _layout(fig, p, "Value of the investment", height=380, yfmt=",.0f")
     fig.update_layout(legend=dict(entrywidth=0))   # each entry as wide as its own text: long names never overlap
-    fig.update_xaxes(title=dict(text="Years from today", font=dict(color=p["muted"], size=12)), dtick=1)
+    fig.update_yaxes(title=dict(standoff=16), automargin=True)   # the axis title clear of "25,000"
+    fig.update_xaxes(title=dict(text="Years from today", font=dict(color=TEXT, size=12)), dtick=1)
     return fig
 
 
@@ -228,6 +242,6 @@ def rolling_lines(roll: pd.DataFrame, roll_b: pd.DataFrame, p: dict, bench: str,
     fig = _layout(fig, p, "", height=480)
     fig.update_yaxes(range=[min(0.0, float(roll["beta"].min()) - 0.1), max(1.15, float(roll["beta"].max()) + 0.1)],
                      row=2, col=1)
-    fig.update_annotations(font=dict(size=12, color=p["muted"]), x=0, xanchor="left")
+    fig.update_annotations(font=dict(size=12, color=TEXT), x=0, xanchor="left")
     fig.update_layout(margin=dict(t=78), legend=dict(y=1.1, traceorder="reversed"))   # Strategy first
     return fig

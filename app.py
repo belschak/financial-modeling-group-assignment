@@ -222,8 +222,8 @@ st.markdown(
       [data-testid="stSidebar"] .sb-t { font-family: var(--serif); font-size: 1.45rem; font-weight: 600; margin: .1rem 0 .35rem; }
       [data-testid="stSidebar"] .sb-s { font-size: .78rem; color: var(--ink3); line-height: 1.5; }
       /* sleeve pills: wrap a long name onto a second line instead of cutting it off ("Developed ex-US equity") */
-      [data-testid="stSidebar"] [data-testid^="stBaseButton-pills"],
-      [data-testid="stSidebar"] [data-testid^="stBaseButton-pills"] * { white-space: normal !important; overflow: visible !important;
+      [data-testid="stSidebar"] [data-testid="stButtonGroup"] button,   /* 1.58 and 1.67 (no test id on 1.67 pills) */
+      [data-testid="stSidebar"] [data-testid="stButtonGroup"] button * { white-space: normal !important; overflow: visible !important;
                text-overflow: clip !important; height: auto; text-align: left; }
       [data-testid="stSidebar"] .sb-g { font-size: .68rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
                color: var(--ink2); border-top: 1px solid var(--rule2); padding-top: .8rem; margin-top: .6rem; }
@@ -482,7 +482,8 @@ with st.sidebar:
     with st.expander("Data source"):
         st.radio("Data", ["live", "snapshot"], key="data_pref", label_visibility="collapsed",
                  format_func=lambda s: "Live: Yahoo Finance, ECB, FRED" if s == "live" else "Stored snapshot (offline)")
-        st.caption("Live data are cached for 12 hours. The snapshot only steps in if Yahoo throttles the server.")
+        st.caption("Live data are cached for 12 hours. The snapshot is used when you pick it here, or "
+                   "automatically while Yahoo throttles the server.")
     st.button("Reset to prospectus defaults", on_click=reset_defaults, width="stretch", type="primary",
               icon=":material/restart_alt:")
 
@@ -509,6 +510,8 @@ status = ("<span class='st ok'><i></i>Defaults: matches prospectus Table 1</span
 if len(WTS) == len(fl.TICKERS):
     SLEEVES = ("Six asset classes in fixed sleeves: US equity, developed ex-US equity, US Treasuries (hedged to EUR) and "
                "US utilities 20% each, commodities and gold 10% each.")
+elif len(WTS) < 2:
+    SLEEVES = ""   # the warning below asks for at least two sleeves
 else:
     SLEEVES = (f"{len(WTS)} asset classes in fixed sleeves: "
                + ", ".join(f"{core.NAMES[t].lower().replace('us ', 'US ')} {w:.0%}" for t, w in WTS.items()) + ".")
@@ -775,9 +778,9 @@ with st.container(key="bull"):
                f"The strategy grew <b>{pct(cg['Strategy'])}</b> a year, ahead of all three benchmarks.")
     c1, c2 = st.columns([1, 1.75], gap="medium")
     with c1:
-        html(f"<div class='blc'><div class='cn'>{win if win != WHOLE else 'Whole backtest'}</div>"
+        html(f"<div class='blc'><div class='cn'>{win}</div>"
              f"<div class='cd ch-s'>{core.month_end(a):%b %Y} to {core.month_end(b):%b %Y}, {len(xw)} months</div>"
-             f"<div class='cv'>{pct(cg['Strategy'])}<small>a year</small></div>"
+             f"<div class='cv'>{pct(cg['Strategy'])}<small>a year (growth rate, CAGR)</small></div>"
              f"<div class='cs'>{verdict} What it bought: a worst fall of {pct(wf['Strategy'])} against "
              f"{pct(wf['B3'])} for the MSCI World over the same months.</div>"
              + dv_rows(cg, min(min(cg.values()), 0.0), max(max(cg.values()), 0.0), core.SHORT) + "</div>")
@@ -900,7 +903,9 @@ def mini_ir() -> str:
     x = S["information_ratio_regression"]
     if x is None or pd.isna(x):
         return _cap("not available for these settings")
-    return _arc(x, 0.5, "0.5", "0", "1", False) + _cap("Scale 0 to 1; 0.5 and above counts as high")
+    top = 1.0 if x <= 1 else math.ceil(x * 2) / 2   # the scale grows with the value, so the arc is never clipped
+    return (_arc(x / top, 0.5 / top, "0.5", "0", f"{top:g}", False)
+            + _cap(f"Scale 0 to {top:g}; 0.5 and above counts as high"))
 
 
 MB = core.market_betas(bt)   # strategy and B1, each against the market (B3 MSCI World)
@@ -920,7 +925,8 @@ def mini_beta() -> str:
             f"<span style='left:{at1:.1f}%'>1 = market</span><span>{top:g}</span></p><span></span></div></div>"
             + _cap(f"At 1.0 a portfolio moves one for one with the MSCI World. Per 1.00 of the market's excess "
                    f"return, the strategy moves {num(MB['Strategy'])} and B1 {num(MB['B1'])}"
-                   + ("; below 0 it tends to move against the market." if min(MB.values()) < 0 else ".")))
+                   + ("; below 0 it tends to move against the market." if min(MB.values()) < 0 else ".")
+                   + f" Table 1's beta is the one against {B}: {num(S['beta'])}."))
 
 
 sec_head("The six measures of the brief", f"How the strategy compares with {BL}",
@@ -988,7 +994,7 @@ def source(text: str):
 # ---------------------------------------------------------------- backtest replay (display only, fm_lean outputs)
 html(replay.CSS)
 sec_head("Backtest replay", "Watch the rule work, month by month",
-         f"Press play, pick a crisis or drag the timeline. Each month the lights show which sleeves closed above their "
+         f"It plays once when it comes into view; press play, pick a crisis or drag the timeline. Each month the lights show which sleeves closed above their "
          f"{ui['sma']}-month average and are held; the others wait in euro cash. The ring shows each sleeve at its "
          f"target weight. Same backtest as every number on this page.")
 try:
@@ -1042,9 +1048,10 @@ with t_fall, guard("This view"):
              if core.month_end(a) >= first and core.month_end(b) <= last]
     st.plotly_chart(charts.drawdowns(dd, styles, pal, core.CLIENT_DD_TARGET, core.CLIENT_DD_CEILING, bands),
                     width="stretch", config=CFG)
-    rec = lambda k: (T.loc[k, "recovery"] or "not yet")
+    ym = lambda v: f"{core.month_end(str(v)[:7]):%b %Y}" if v and not pd.isna(v) else "not yet"   # "Aug 2022", as elsewhere
+    rec = lambda k: ym(T.loc[k, "recovery"])
     st.dataframe(pd.DataFrame([{"Portfolio": LBL[k], "Worst fall": pct(T.loc[k, "max_drawdown"]),
-                                "From peak": T.loc[k, "peak"], "To bottom": T.loc[k, "trough"],
+                                "From peak": ym(T.loc[k, "peak"]), "To bottom": ym(T.loc[k, "trough"]),
                                 "Back at the old high": rec(k),
                                 "Months to recover": "not yet" if pd.isna(T.loc[k, "months_trough_to_recovery"])
                                 else f"{T.loc[k, 'months_trough_to_recovery']:.0f}",
@@ -1087,11 +1094,11 @@ ROWS = [
     ("information_ratio_regression", f"Information ratio, regression form (vs {B})", num, True),
     ("information_ratio", f"Information ratio, tracking-error form (vs {B})", num, True),
     ("beta", f"Beta (vs {B}, not annualised)", num, True),
-    ("alpha_t", "Alpha t-statistic", num, False),
+    ("alpha_t", "Alpha t-statistic", num, True),   # the brief asks for alpha with its t-statistic
     ("cagr", "Growth rate p.a. (CAGR)", pct, False),
     ("final_wealth", "Value of 1 EUR at the end", num, False),
     ("max_drawdown", "Maximum drawdown", pct, False),
-    ("months_trough_to_recovery", "Months from bottom back to the old high",
+    ("months_trough_to_recovery", "Months to recover (bottom back to the old high)",
      lambda x: "not yet" if x is None or pd.isna(x) else f"{x:.0f}", False),
     ("worst_12m", "Worst 12 months", pct, False),
     ("tracking_error", f"Tracking error p.a. (vs {B})", pct, False),
@@ -1109,7 +1116,7 @@ with t_table, guard("The metrics table"):
     TM = fl.table(bt, against=core.MARKET)   # the beta card's measure: every column against the market (B3)
     at_b = 1 + next(i for i, row in enumerate(ROWS) if row[0] == "beta")
     table = pd.concat([table.iloc[:at_b], pd.DataFrame([{"Measure": "Market beta (vs B3 MSCI World, not annualised)",
-                       "Brief": "Extra", **{lbl: num(TM.loc[col, "beta"]) for col, lbl in cols.items()}}]),
+                       "Brief": "Required", **{lbl: num(TM.loc[col, "beta"]) for col, lbl in cols.items()}}]),   # = the beta card
                        table.iloc[at_b:]], ignore_index=True)
     st.dataframe(table, width="stretch", hide_index=True, height=35 * (len(table) + 1) + 3,
                  column_config={"Measure": st.column_config.TextColumn(width="large", pinned=True),
@@ -1174,7 +1181,9 @@ with t_cost, guard("The cost view"):
                f"Every portfolio pays the same cost per trade. At {ui['cost_bps']} bps the strategy grows "
                f"{'faster' if S['cagr'] > T.loc[B, 'cagr'] else 'more slowly'} than {B} ({pct(S['cagr'])} vs "
                f"{pct(T.loc[B, 'cagr'])} a year). "
-               + (f"Risk-adjusted (Sharpe) it stays ahead up to {t4} per trade." if cs["breakeven_sharpe"]
+               + ((f"Risk-adjusted (Sharpe) it stays ahead up to {t4} per trade." if not math.isinf(cs["breakeven_sharpe"])
+                   else "Risk-adjusted (Sharpe) it stays ahead at any cost up to 2,000 bps per trade.")
+                  if cs["breakeven_sharpe"]
                   else "Risk-adjusted (Sharpe) it is behind even before costs.") + " " + be_note())
     st.plotly_chart(charts.cost_curve(cs["grid"], ui["cost_bps"], {b: cs["breakeven"][b]["cagr"] for b in ("B1", "B2", "B3")},
                                       styles, LBL, pal), width="stretch", config=CFG)
@@ -1201,6 +1210,7 @@ with t_mc, guard("The 10-year outlook"):
     vs = c2.segmented_control("Compare with", ["B2", "B3"], default="B2", format_func=lambda b: core.SHORT[b],
                               key="mc_vs") or "B2"
     mc = mc_cached(*ARGS, haircut, data)
+    LBL_MC = "Strategy (cautious variant)" if haircut else LBL_S
     VL = core.MC_COLS[vs]
 
     with mc_slot:
@@ -1210,9 +1220,9 @@ with t_mc, guard("The 10-year outlook"):
                    "assumes the past sample is representative and ignores taxes. The investment may lead to a "
                    "financial loss.")
     st.plotly_chart(charts.fan_chart({"Strategy": mc["bands"]["Strategy"], VL: mc["bands"][VL]},
-                                     {"Strategy": LBL_S, VL: VL}, {"Strategy": pal["strategy"], VL: PCOL[vs]}, pal,
+                                     {"Strategy": LBL_MC, VL: VL}, {"Strategy": pal["strategy"], VL: PCOL[vs]}, pal,
                                      "p10", "p90", mc["initial"]), width="stretch", config=CFG)
-    st.dataframe(pd.DataFrame([{"Portfolio": lbl if lbl != "Strategy" else LBL_S,   # chances first: seen on phones too
+    st.dataframe(pd.DataFrame([{"Portfolio": lbl if lbl != "Strategy" else LBL_MC,   # chances first: seen on phones too
                                 "Chance of ending below start": core.prob(sm["prob_below_start"], mc["n_sim"]),
                                 "Chance of a fall > 20% on the way": core.prob(sm["prob_drawdown_over_20pct"], mc["n_sim"]),
                                 "Unfavourable (10th pct.)": f"{sm['p10']:,.0f}",

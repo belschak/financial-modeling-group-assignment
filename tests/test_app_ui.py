@@ -156,8 +156,19 @@ def test_extreme_settings_never_show_a_traceback():
             at.session_state[k] = v
         at.run()
         assert not at.exception, (c, at.exception)
+        # guard() turns a failing view into a notice: none may appear either
+        assert not [i.value for i in at.info if "cannot be shown" in i.value], c
     at.select_slider(key="period_0").set_range("2007-01", "2008-12").run()
     assert not at.exception and any("Method" in t.label for t in at.tabs)
+    assert not [i.value for i in at.info if "cannot be shown" in i.value]
+
+
+def test_brief_rows_marked_required():
+    """The brief asks for alpha with its t-statistic and for beta: both betas (card and table) and the t are Required."""
+    at = _app()
+    tbl = next(d.value for d in at.dataframe if "Measure" in d.value.columns).set_index("Measure")
+    for row in ("Alpha t-statistic", "Beta (vs B1, not annualised)", "Market beta (vs B3 MSCI World, not annualised)"):
+        assert tbl.loc[row, "Brief"] == "Required", row
 
 
 def test_live_failure_falls_back_to_snapshot_with_notice(monkeypatch):
