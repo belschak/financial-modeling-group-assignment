@@ -12,12 +12,12 @@ import re
 
 import pandas as pd
 
+import core
 import fm_lean as fl
 
 # Crisis presets (month the replay stops at). Shown only if inside the chosen period.
 # The notebook's crisis windows (section 7): the replay starts a little before and stops at the last month.
-PRESETS = [("2007-11", "2009-02", "Financial crisis"), ("2011-05", "2011-09", "Euro crisis 2011"),
-           ("2020-02", "2020-03", "Covid 2020"), ("2022-01", "2022-12", "2022 inflation shock")]
+PRESETS = [(a, b, name) for name, a, b in core.CRISES]   # the same windows and names as the crisis cards
 
 
 def _clean(s: pd.Series) -> list:
@@ -31,7 +31,7 @@ def payload(bt: dict, data: dict, tickers: tuple, names: dict, sma: int, lag: in
     dds, ddb = fl.drawdown(net["Strategy"]), fl.drawdown(net[bench])
     tick = list(tickers)
     held = (bt["weights"][tick].loc[net.index] > 0).astype(int)
-    target = bt["weights"][tick].max()                    # each sleeve's target weight (it is 0 or this)
+    target = core.weights(tick)                           # each sleeve's target weight (held = this, else 0)
     px = data["px"][tick]
     avg = px.rolling(sma).mean()
     pos = px.index.get_indexer(net.index) - lag          # decision month of each held month
@@ -51,7 +51,7 @@ def payload(bt: dict, data: dict, tickers: tuple, names: dict, sma: int, lag: in
         held=held.to_numpy().tolist(), w=[round(float(target[t]), 6) for t in tick],
         pxDates=[f"{d:%Y-%m}" for d in pxs.index], dec=[int(p - lo) for p in pos],
         px={t: _clean(pxs[t]) for t in tick}, avg={t: _clean(avs[t]) for t in tick},
-        presets=presets, colors=colors, target=0.10, ceiling=0.20,
+        presets=presets, colors=colors, target=core.CLIENT_DD_TARGET, ceiling=core.CLIENT_DD_CEILING,
     )
 
 
