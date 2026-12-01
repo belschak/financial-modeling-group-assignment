@@ -115,7 +115,9 @@ CSS = """
   [data-testid="stTabs"] [role="tablist"] { display: flex; flex-wrap: wrap; gap: .45rem; border: 0 !important; padding: 0 0 .2rem;
     background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0;
     width: auto; max-width: 100%; overflow: visible; }
-  [data-testid="stTabs"] [data-baseweb="tab-highlight"], [data-testid="stTabs"] [data-baseweb="tab-border"] { display: none !important; }
+  [data-testid="stTabs"] [data-baseweb="tab-highlight"], [data-testid="stTabs"] [data-baseweb="tab-border"],
+  [data-testid="stTabs"] [role="tablist"] [class*="SelectionIndicator"] { display: none !important; }
+  [data-testid="stTabs"] [role="tablist"]::after { content: none !important; display: none !important; }   /* 1.67: grey track */
   [data-testid="stTabs"] [role="tab"] { flex: none; margin: 0 !important; border-radius: 99px; padding: .42rem .95rem;
     border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
     background: linear-gradient(165deg, var(--g-fill), var(--g-fill2)); backdrop-filter: blur(18px) saturate(160%);
