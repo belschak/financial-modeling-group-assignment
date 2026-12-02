@@ -110,7 +110,7 @@ CSS = """
   .rp-main { position: relative; min-width: 0; }
   .rp-leg { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; font-size: .74rem; color: var(--ink2); margin-bottom: .2rem; }
   .rp-leg i { display: inline-block; width: 1.1rem; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: .4rem; }
-  .rp-g, .rp-u { display: block; width: 100%; overflow: visible; }
+  .rp-g, .rp-u { display: block; width: 100%; overflow: visible; cursor: crosshair; }
   .rp-g { height: var(--rpH); }
   .rp-u { height: 92px; }
   .rp-k { font-size: .64rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--ink3); }
@@ -229,7 +229,7 @@ JS = r"""
       "<div class='rp-date'><small>Month shown</small><b data-r='date'></b></div>" +
     "</div>" +
     "<div class='rp-tl' data-r='tl' role='slider' tabindex='0' aria-label='Month of the replay'><svg data-r='tls'></svg><div class='rp-knob' data-r='knob'></div></div>" +
-    "<div class='rp-tlx'><span data-r='t0'></span><span>Bars: share of the portfolio invested each month (rest in euro cash). Drag, or use the arrow keys.</span><span data-r='t1'></span></div>" +
+    "<div class='rp-tlx'><span data-r='t0'></span><span>Bars: share of the portfolio invested each month (rest in euro cash). Drag, click the chart, or use the arrow keys.</span><span data-r='t1'></span></div>" +
     "<div class='rp-grid'><div class='rp-main'>" +
       "<div class='rp-leg'><span><i style='border-color:" + C.strategy + "'></i>Strategy (net)</span><span><i style='border-color:" + C.bench + "'></i>" + D.benchLabel + "</span><span>Value of 10,000 EUR</span></div>" +
       "<svg class='rp-g' data-r='g'></svg>" +
@@ -265,11 +265,13 @@ JS = r"""
     seg(R.stp, "data-t", function (v) { S.step = v; });
     R.t0.textContent = lab(D.dates[0]); R.t1.textContent = lab(D.dates[N]);
     // timeline: drag / click / keys
-    var drag = false;
+    // A drag during playback pauses while the finger or mouse is down and plays on from the new month on release.
+    var drag = false, wasPlaying = false;
     function fromX(e, box) { var r = box.getBoundingClientRect(); return Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * N); }
-    R.tl.addEventListener("pointerdown", function (e) { drag = true; R.tl.setPointerCapture(e.pointerId); pause(); clearPreset(); set(fromX(e, R.tl)); });
+    R.tl.addEventListener("pointerdown", function (e) { drag = true; wasPlaying = S.playing; R.tl.setPointerCapture(e.pointerId); pause(); clearPreset(); set(fromX(e, R.tl)); });
     R.tl.addEventListener("pointermove", function (e) { if (drag) set(fromX(e, R.tl)); });
-    R.tl.addEventListener("pointerup", function () { drag = false; });
+    function release() { if (!drag) return; drag = false; if (wasPlaying && S.i < N) play(true); wasPlaying = false; }
+    R.tl.addEventListener("pointerup", release); R.tl.addEventListener("pointercancel", release);
     R.tl.addEventListener("keydown", function (e) {
       var m = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1, PageDown: -12, PageUp: 12 }[e.key];
       if (m) { pause(); set(S.i + m); e.preventDefault(); }
@@ -277,14 +279,16 @@ JS = r"""
       else if (e.key === "End") { pause(); set(N); e.preventDefault(); }
       else if (e.key === " ") { S.playing ? pause() : play(); e.preventDefault(); }
     });
-    // hover on the chart scrubs while paused
+    // Chart: while paused, moving the mouse scrubs and the month stays where the mouse leaves it;
+    // a click (or tap) jumps to that month, and during playback the replay plays on from there.
     function chartScrub(svg) {
-      svg.addEventListener("pointermove", function (e) {
-        if (S.playing || !S.geo) return;
-        var r = svg.getBoundingClientRect(), x = e.clientX - r.left, g = S.geo;
-        set(Math.round(Math.min(1, Math.max(0, (x - g.l) / (g.w))) * N), true);
+      function at(e) { var r = svg.getBoundingClientRect(), g = S.geo; return Math.round(Math.min(1, Math.max(0, (e.clientX - r.left - g.l) / g.w)) * N); }
+      svg.addEventListener("pointermove", function (e) { if (S.playing || !S.geo || e.pointerType === "touch") return; set(at(e)); });
+      svg.addEventListener("click", function (e) {
+        if (!S.geo) return;
+        var on = S.playing; clearPreset(); set(at(e));
+        if (on) { if (S.i < N) { S.acc = 0; S.last = performance.now(); } else pause(); }
       });
-      svg.addEventListener("pointerleave", function () { if (!S.playing && S.hoverFrom !== undefined) { set(S.hoverFrom); S.hoverFrom = undefined; } });
     }
     chartScrub(R.g); chartScrub(R.u);
     buildBoard(); buildRing();
@@ -344,12 +348,11 @@ JS = r"""
     S.i = Math.max(0, p.a - 10); S.target = p.b; set(S.i); play(true);
   }
   function clearPreset() {
-    S.preset = null; if (S.root) S.root.querySelectorAll(".rp-pill.on").forEach(function (b) { b.classList.remove("on"); });
+    S.preset = null; S.target = null; if (S.root) S.root.querySelectorAll(".rp-pill.on").forEach(function (b) { b.classList.remove("on"); });
     hideCall();
   }
-  function set(i, hover) {
+  function set(i) {
     i = Math.max(0, Math.min(N, i | 0));
-    if (hover) { if (S.hoverFrom === undefined) S.hoverFrom = S.i; } else S.hoverFrom = undefined;
     S.i = i; update(); icon();
     if (S.callStay && i !== S.callI) hideCall();   // a crisis call-out belongs to its own month only
     if (S.playing) D.presets.forEach(function (p, k) { if (i === p.b && S.target === null) showCall(k, false); });

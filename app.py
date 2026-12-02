@@ -1003,7 +1003,7 @@ def source(text: str):
 # ---------------------------------------------------------------- backtest replay (display only, fm_lean outputs)
 html(replay.CSS)
 sec_head("Backtest replay", "Watch the rule work, month by month",
-         f"It plays once when it comes into view; press play, pick a crisis or drag the timeline. Each month the lights show which sleeves closed above their "
+         f"It plays once when it comes into view; press play, pick a crisis, drag the timeline or click the chart. Each month the lights show which sleeves closed above their "
          f"{ui['sma']}-month average and are held; the others wait in euro cash. The ring shows each sleeve at its "
          f"target weight. Same backtest as every number on this page.")
 try:
