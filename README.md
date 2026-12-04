@@ -134,7 +134,7 @@ SHA-256 hashes), `python tools/make_snapshot.py --from-notebook <notebook output
 
 ## Use of generative AI
 
-Strategy, client and conclusions were chosen by the group and discussed in regular group calls. We used Claude Code (Anthropic) as an assistant: to brainstorm and double-check our ideas against the published research, to help write and test the notebook and app code, and to help draft and lay out the prospectus text. We checked its outputs with 16 automated tests, a fresh Colab run, a second, separately written version of the backtest (same Table 1) and our own review of code, numbers and text against the notebook output.
+Strategy, client and conclusions were chosen by the group in regular group calls. We used Claude Code (Anthropic) as an assistant to double-check our own ideas against published research, to help write and test the notebook and app code, and to help edit and format the text we wrote. We checked its outputs with 16 automated tests, a fresh Colab run, a second, separately written back-test (same Table 1) and our own review against the notebook output.
 
 (The 16 automated tests and the Colab run refer to the submitted notebook; this repository adds 26 pytest tests for the app.)
 
