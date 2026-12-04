@@ -16,7 +16,6 @@ import streamlit as st
 import charts
 import core
 import data_layer as dl
-import field
 import fm_lean as fl
 import glass
 import replay
@@ -344,8 +343,6 @@ def html(s: str):
 html(glass.CSS)
 html(glass.STAGE)
 st.html(glass.JS, unsafe_allow_javascript=True)
-html(field.CSS)
-st.html(field.script(), unsafe_allow_javascript=True)
 
 
 def chart_head(title: str, sub: str | None = None):
