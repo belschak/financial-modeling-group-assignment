@@ -1,4 +1,4 @@
-"""Liquid-glass layer: translucent panels over a slow aurora, edge light that follows the pointer, iOS-style controls.
+"""Glass layer: translucent panels over a calm, static wash, crisp edges, iOS-style controls. Nothing decorative moves.
 
 Pure presentation (CSS + a small script); it changes no number. Loaded after the base factsheet styles, so these
 rules win. Streamlit exposes no theme variables, so a tiny script reads the app background once in a while and sets
@@ -12,13 +12,13 @@ CSS = """
     --g-fill: rgba(255,255,255,.62); --g-fill2: rgba(255,255,255,.40); --g-edge: rgba(255,255,255,.95);
     --g-line: rgba(20,32,56,.09); --g-spec: rgba(255,255,255,.75); --g-thumb: rgba(255,255,255,.96);
     --g-shadow: 0 1px 2px rgba(20,32,56,.05), 0 10px 30px -14px rgba(20,32,56,.22), 0 34px 70px -40px rgba(46,104,168,.35);
-    --aur-a: .30; --r-xl: 26px; --r-lg: 20px; --r-md: 14px;
+    --aur-a: .16; --r-xl: 26px; --r-lg: 20px; --r-md: 14px;
   }
   html[data-bp-theme="dark"], html[data-bp-theme="dark"] .stApp {
     --g-fill: rgba(255,255,255,.075); --g-fill2: rgba(255,255,255,.035); --g-edge: rgba(255,255,255,.20);
     --g-line: rgba(255,255,255,.09); --g-spec: rgba(255,255,255,.16); --g-thumb: rgba(255,255,255,.16);
     --g-shadow: 0 1px 2px rgba(0,0,0,.3), 0 14px 36px -16px rgba(0,0,0,.65), 0 40px 80px -40px rgba(46,104,168,.45);
-    --aur-a: .22;
+    --aur-a: .16;
   }
 
   /* aurora: the light the glass refracts. Static and filter-free behind the page (the page scrolls inside stMain, so
@@ -30,8 +30,7 @@ CSS = """
     background:
       radial-gradient(48% 44% at 16% 18%, #3A7BD5 0%, transparent 80%),
       radial-gradient(40% 40% at 84% 10%, #E0A43C 0%, transparent 80%),
-      radial-gradient(46% 50% at 72% 70%, #5FB3C9 0%, transparent 80%),
-      radial-gradient(44% 44% at 22% 86%, #7D6BD6 0%, transparent 80%);
+      radial-gradient(46% 50% at 72% 70%, #5B93C8 0%, transparent 80%);
   }
   [data-testid="stMain"], [data-testid="stSidebar"], [data-testid="stHeader"] { position: relative; z-index: 1; }
   [data-testid="stHeader"] { background: transparent; }
@@ -68,22 +67,6 @@ CSS = """
     border: 1px solid var(--g-line) !important; border-radius: var(--r-xl);
     box-shadow: inset 0 1px 0 var(--g-edge), inset 0 -1px 0 rgba(255,255,255,.06), var(--g-shadow);
   }
-  /* specular highlight that follows the pointer (--mx/--my set by script) */
-  .facts::after, .hero::after, .rp-panel::after, .ii::after, .st-key-kpis [data-testid="stColumn"]:has([data-testid="stHorizontalBlock"])::after,
-  .rp-tile::after, .st-key-kpis_cost::after {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 2;
-    background: radial-gradient(420px circle at var(--mx, 30%) var(--my, -20%), var(--g-spec), transparent 42%);
-    mix-blend-mode: soft-light; opacity: .0; transition: opacity .5s;
-  }
-  .facts:hover::after, .hero:hover::after, .rp-panel:hover::after, .ii:hover::after, .rp-tile:hover::after, .st-key-kpis_cost:hover::after,
-  .st-key-kpis [data-testid="stColumn"]:has([data-testid="stHorizontalBlock"]):hover::after { opacity: 1; }
-  /* rim light: a thin bright edge, brighter near the pointer */
-  .hero::before, .rp-panel::before, .facts::before {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
-    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,.9), rgba(255,255,255,.12) 45%, transparent 70%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: .7;
-  }
 
   .facts { border-top: 1px solid var(--g-line) !important; padding: .9rem 1.2rem .5rem; }
   .facts dt, .facts dd { border-top-color: var(--g-line); }
@@ -92,7 +75,7 @@ CSS = """
   .hero > div { padding: 1.6rem 1.8rem 1.5rem; }
   .hero > div + div { padding: 1.6rem 1.8rem 1.5rem; border-left: 1px solid var(--g-line); }
   .dd-t { background: color-mix(in srgb, currentColor 7%, transparent); border-radius: 99px; height: .62rem; }
-  .dd-t > .bar { border-radius: 99px; box-shadow: 0 0 14px -2px currentColor; }
+  .dd-t > .bar { border-radius: 99px; }
   .tape { border-radius: 99px; margin: 1.4rem 0 0; padding: .55rem 0; border-top: 1px solid var(--g-line) !important; }
   .tape span { border-right-color: var(--g-line); }
   .badge { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: .38rem .85rem .38rem .65rem; }
@@ -247,26 +230,6 @@ JS = """<script>
       ls.setItem("stActiveTheme-" + window.location.pathname + "-v2", JSON.stringify(b.getAttribute("data-bp-look")));
       window.location.reload(); } catch (err) { /* storage blocked: nothing to switch */ }
   });
-  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return;
-  var SEL = ".facts, .hero, .rp-panel, .ii, .rp-tile, .st-key-kpis_cost, .st-key-bento [data-testid='stColumn']";
-  var pending = null, lastStage = null;
-  document.addEventListener("pointermove", function (e) {
-    pending = e; if (pending.__q) return;
-    requestAnimationFrame(function () {
-      var ev = pending; if (!ev) return; pending = null;
-      // stage parallax: the orb and the floating asset chips lean towards the pointer (-1..1)
-      var stg = ev.target && ev.target.closest ? ev.target.closest(".stage") : null;
-      if (lastStage && lastStage !== stg) { lastStage.style.setProperty("--px", 0); lastStage.style.setProperty("--py", 0); }
-      lastStage = stg;
-      if (stg) { var b = stg.getBoundingClientRect();
-        stg.style.setProperty("--px", (((ev.clientX - b.left) / b.width) * 2 - 1).toFixed(3));
-        stg.style.setProperty("--py", (((ev.clientY - b.top) / b.height) * 2 - 1).toFixed(3)); }
-      var t = ev.target && ev.target.closest ? ev.target.closest(SEL) : null;
-      if (!t) return;
-      var r = t.getBoundingClientRect();
-      t.style.setProperty("--mx", (ev.clientX - r.left) + "px"); t.style.setProperty("--my", (ev.clientY - r.top) + "px");
-    });
-  }, { passive: true });
 })();
 </script>"""
 
@@ -292,9 +255,9 @@ STAGE = """
              linear-gradient(165deg, #FFFFFF 0%, #F6F9FD 58%, #EDF2F9 100%);
     --st-border: rgba(20,33,61,.09);
     --st-shadow: 0 40px 80px -56px rgba(20,48,96,.45), 0 14px 30px -24px rgba(20,33,61,.25), inset 0 1px 0 #FFFFFF;
-    --st-grid: rgba(20,33,61,.05); --st-orb: .55;
+    --st-grid: rgba(20,33,61,.04); --st-orb: .35;
     --st-title: linear-gradient(180deg, #14213D 35%, rgba(20,33,61,.72));
-    --st-mega: linear-gradient(100deg, #14213D 0%, #2E68A8 38%, #14213D 62%, #2E68A8 100%);
+    --st-mega: linear-gradient(180deg, #14213D 35%, #24497A 100%);
     --st-chip: linear-gradient(160deg, rgba(255,255,255,.95), rgba(255,255,255,.6));
     --st-chip-shadow: inset 0 1px 0 #FFFFFF, 0 10px 22px -16px rgba(20,48,96,.45);
     --st-glow: rgba(46,104,168,.35);
@@ -311,9 +274,9 @@ STAGE = """
              linear-gradient(165deg, #0D1526 0%, #070A12 55%, #05070C 100%);
     --st-border: rgba(255,255,255,.08);
     --st-shadow: 0 50px 100px -50px rgba(7,20,48,.85), 0 24px 44px -32px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.14);
-    --st-grid: rgba(255,255,255,.045); --st-orb: .9;
+    --st-grid: rgba(255,255,255,.035); --st-orb: .6;
     --st-title: linear-gradient(180deg, #FFFFFF 30%, rgba(214,226,244,.62));
-    --st-mega: linear-gradient(100deg, #FFFFFF 0%, #D4E8FF 26%, #5AA9FF 46%, #FFFFFF 60%, #F7D594 80%, #FFFFFF 100%);
+    --st-mega: linear-gradient(180deg, #FFFFFF 35%, #C9DCF2 100%);
     --st-chip: linear-gradient(160deg, rgba(255,255,255,.11), rgba(255,255,255,.03));
     --st-chip-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 12px 26px -16px rgba(0,0,0,.9);
     --st-glow: rgba(90,169,255,.6);
@@ -330,13 +293,11 @@ STAGE = """
   @keyframes wipe { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -2% -20% 0); } }
   .stg-grid { position: absolute !important; inset: 0; z-index: -2; pointer-events: none; opacity: .6;
     background-image: linear-gradient(var(--st-grid) 1px, transparent 1px), linear-gradient(90deg, var(--st-grid) 1px, transparent 1px);
-    background-size: 56px 56px; animation: stgPan 50s linear infinite;
+    background-size: 56px 56px;
     -webkit-mask-image: radial-gradient(75% 70% at 72% 45%, #000, transparent 78%); mask-image: radial-gradient(75% 70% at 72% 45%, #000, transparent 78%); }
-  @keyframes stgPan { to { background-position: 56px 56px, 56px 56px; } }
   .stg-orb { position: absolute !important; width: 40rem; height: 40rem; right: -10rem; top: -18rem; z-index: -1; border-radius: 50%;
     pointer-events: none; filter: blur(80px); opacity: var(--st-orb);
-    background: conic-gradient(from 0deg, rgba(90,169,255,0), rgba(90,169,255,.42), rgba(62,230,164,.16), rgba(245,181,68,.28), rgba(90,169,255,0));
-    translate: calc(var(--px, 0) * 34px) calc(var(--py, 0) * 34px); transition: translate .9s cubic-bezier(.2,.7,.2,1); }
+    background: conic-gradient(from 0deg, rgba(90,169,255,0), rgba(90,169,255,.42), rgba(245,181,68,.24), rgba(90,169,255,0)); }
 
   .stg-in { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 2rem 3.2rem; align-items: end; }
   .stage .mh-ctx { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 0; color: var(--st-ink2); font-size: .8rem; }
@@ -348,19 +309,16 @@ STAGE = """
     background: var(--st-title); -webkit-background-clip: text; background-clip: text; }
   .stage .lede { color: var(--st-ink2); font-size: 1.06rem; max-width: 34rem; }
   .stage .mh-meta { color: var(--st-ink2); }
-  .stage .mh-meta .st.ok > i { box-shadow: 0 0 10px var(--ok); }
   .stage .k { color: var(--st-ink3) !important; }
   .stg-r { padding-bottom: .3rem; min-width: 0; }
   .mega { font-family: var(--serif); font-size: clamp(3.9rem, 1.4rem + 6.6vw, 8rem); font-weight: 700; letter-spacing: -.06em;
     line-height: .9; margin: .45rem 0 .5rem -.05em; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
   .mega .cu-n { background: var(--st-mega); background-size: 280% 100%; -webkit-background-clip: text; background-clip: text;
-    -webkit-text-fill-color: transparent; animation: shimmer 10s ease-in-out infinite alternate;
-    filter: drop-shadow(0 0 30px color-mix(in srgb, var(--c-s) 30%, transparent)); padding-right: .06em; }
+    -webkit-text-fill-color: transparent; padding-right: .06em; }
   .mega .cu-n[data-cu] { background: none; }
   .mega .cu-n[data-cu]::after { background: var(--st-mega); background-size: 280% 100%; -webkit-background-clip: text;
     background-clip: text; -webkit-text-fill-color: transparent; }
   .mega small { font-size: .17em; letter-spacing: 0; margin-left: .6rem; color: var(--st-ink3); font-weight: 600; }
-  @keyframes shimmer { from { background-position: 0% 0; } to { background-position: 100% 0; } }
   .stage .cmp { color: var(--st-ink2); font-size: .96rem; }
   .stage .cmp i { display: inline-block; width: 1rem; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: .55rem; }
   .stage .hint { color: var(--st-ink3); max-width: 32rem; }
@@ -376,13 +334,9 @@ STAGE = """
   .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
   .chip { display: inline-flex; align-items: center; gap: .45rem; padding: .42rem .7rem .42rem .6rem; border-radius: 14px; font-size: .78rem;
     background: var(--st-chip); border: 1px solid var(--g-line); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%);
-    box-shadow: var(--st-chip-shadow);
-    translate: calc(var(--px, 0) * (5px + var(--d) * 3px)) calc(var(--py, 0) * (4px + var(--d) * 2px));
-    transition: translate .7s cubic-bezier(.2,.7,.2,1), border-color .3s;
-    animation: bob 6s ease-in-out infinite; animation-delay: calc(var(--d) * -1.2s); }
+    box-shadow: var(--st-chip-shadow); transition: border-color .3s; }
   .chip:hover { border-color: color-mix(in srgb, currentColor 30%, transparent); }
-  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-  .chip i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent), 0 0 10px var(--ok); }
+  .chip i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
   .chip.out i { background: var(--ochre); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ochre) 18%, transparent); }
   .chip b { font-weight: 650; letter-spacing: .02em; }
   .chip small { color: var(--st-ink3); font-size: .72rem; }
@@ -399,7 +353,7 @@ STAGE = """
   .uw-p svg { position: absolute; left: 2.6rem; right: 0; top: 1.3rem; bottom: 1.4rem; width: calc(100% - 2.6rem); height: calc(100% - 2.7rem); overflow: visible; }
   .uw-p path, .uw-p line { vector-effect: non-scaling-stroke; }
   .uw-p .ln { fill: none; stroke-linejoin: round; stroke-linecap: round; animation: wipe 2.6s cubic-bezier(.45,.05,.2,1) .35s both; }
-  .uw-p .ln.s { stroke: var(--c-s); stroke-width: 2.6; filter: drop-shadow(0 0 6px var(--st-glow)); }
+  .uw-p .ln.s { stroke: var(--c-s); stroke-width: 2.6; }
   .uw-p .ln.b { stroke-width: 1.4; stroke-opacity: .95; }
   .uw-p .ar { fill: color-mix(in srgb, var(--c-s) 22%, transparent); animation: wipe 2.6s cubic-bezier(.45,.05,.2,1) .35s both; }
   .uw-p .band { fill: color-mix(in srgb, var(--ochre) 9%, transparent); }
@@ -469,12 +423,8 @@ STAGE = """
     box-shadow: inset 0 1px 0 var(--g-edge), var(--g-shadow); transition: translate .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s; }
   .st-key-bento [data-testid="stColumn"]::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
     background: radial-gradient(70% 60% at 100% 0%, color-mix(in srgb, var(--c-s) 16%, transparent), transparent 70%); }
-  .st-key-bento [data-testid="stColumn"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background: radial-gradient(380px circle at var(--mx, 50%) var(--my, -30%), var(--g-spec), transparent 45%); mix-blend-mode: soft-light;
-    opacity: 0; transition: opacity .4s; }
-  .st-key-bento [data-testid="stColumn"]:hover { translate: 0 -3px; box-shadow: inset 0 1px 0 var(--g-edge), var(--g-shadow),
-    0 26px 50px -28px color-mix(in srgb, var(--c-s) 70%, transparent); }
-  .st-key-bento [data-testid="stColumn"]:hover::after { opacity: 1; }
+  .st-key-bento [data-testid="stColumn"]:hover { box-shadow: inset 0 1px 0 var(--g-edge), var(--g-shadow),
+    0 22px 44px -30px color-mix(in srgb, var(--c-s) 45%, transparent); }
   .st-key-bento [data-testid="stMetricLabel"] p { font-size: .84rem; color: var(--ink2); }
   .st-key-bento [data-testid="stMetricValue"] > div { font-family: var(--serif); font-size: 2.7rem; font-weight: 680; letter-spacing: -.055em; line-height: 1.05; }
   .st-key-bento [data-testid="stColumn"]:has(.mv.g) [data-testid="stMetricValue"] > div,
@@ -484,18 +434,17 @@ STAGE = """
   .mv.g { height: 92px; }
   .mv .ln { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round;
     animation: wipe 1.9s cubic-bezier(.45,.05,.2,1) .25s both; }
-  .mv .ln.s { stroke: var(--c-s); stroke-width: 2.4; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c-s) 75%, transparent)); }
+  .mv .ln.s { stroke: var(--c-s); stroke-width: 2.4; }
   .mv .ln.b { stroke-width: 1.4; stroke-opacity: .85; animation-delay: .4s; }
   .mv .ar { fill: color-mix(in srgb, var(--c-s) 15%, transparent); animation: wipe 1.9s cubic-bezier(.45,.05,.2,1) .25s both; }
   .mv .zl { stroke: currentColor; stroke-opacity: .28; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
   .mvw { position: relative; margin-top: .45rem; } .mvw .mv { margin-top: 0; }
   .mdot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--c-s);
-    box-shadow: 0 0 10px var(--c-s); animation: fadein .4s 2s both; }
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-s) 18%, transparent); animation: fadein .4s 2s both; }
   .mv.arc { height: 104px; }
   .mv .trk, .mv .val { fill: none; stroke-width: 13; stroke-linecap: round; }
   .mv .trk { stroke: currentColor; stroke-opacity: .09; }
-  .mv .val { stroke: var(--c-s); stroke-dasharray: 100; stroke-dashoffset: var(--o); animation: arcIn 1.7s cubic-bezier(.2,.7,.2,1) .2s both;
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c-s) 60%, transparent)); }
+  .mv .val { stroke: var(--c-s); stroke-dasharray: 100; stroke-dashoffset: var(--o); animation: arcIn 1.7s cubic-bezier(.2,.7,.2,1) .2s both; }
   .mv .val.soft { opacity: .28; filter: none; }
   @keyframes arcIn { from { stroke-dashoffset: 100; } }
   .mv .tk { stroke: currentColor; stroke-opacity: .55; stroke-width: 2; }
@@ -511,7 +460,7 @@ STAGE = """
   .tg { margin-top: 1.1rem; }
   .tg > i { position: relative; display: block; height: .62rem; border-radius: 99px; background: color-mix(in srgb, currentColor 8%, transparent); }
   .tg u { position: absolute; inset: 0 auto 0 0; border-radius: 99px; transform-origin: left;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--c-s) 35%, transparent), var(--c-s)); box-shadow: 0 0 14px -2px var(--c-s);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c-s) 35%, transparent), var(--c-s));
     animation: grow 1.4s cubic-bezier(.2,.7,.2,1) .25s both; }
   .tg s { position: absolute; top: -.32rem; bottom: -.32rem; width: 0; border-left: 2px dashed color-mix(in srgb, currentColor 55%, transparent); }
   .tg > div { position: relative; height: 1.1rem; font-size: .68rem; color: var(--ink3); margin-top: .35rem; }
@@ -528,12 +477,11 @@ STAGE = """
 
   /* replay: the cinematic dark stage */
   .rp-root.stage-dark { padding: .8rem 1.8rem 1.6rem; }
-  .rp-root.stage-dark .rp-glow { filter: drop-shadow(0 0 6px var(--st-glow)); }
   .rp-root.stage-dark .rp-date b { font-size: 2.4rem; background: var(--st-title); -webkit-background-clip: text;
     background-clip: text; -webkit-text-fill-color: transparent; }
   .rp-root.stage-dark .rp-k, .rp-root.stage-dark .rp-date small, .rp-root.stage-dark .rp-tlx, .rp-root.stage-dark .rp-st .h { color: var(--st-ink3); }
   .rp-root.stage-dark .rp-leg, .rp-root.stage-dark .rp-seg button, .rp-root.stage-dark .rp-pill { color: var(--st-ink2); }
-  .rp-root.stage-dark .rp-play { background: linear-gradient(180deg, #6DB5FF, #2F7FE0); box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 10px 30px -8px rgba(90,169,255,.9); }
+  .rp-root.stage-dark .rp-play { background: linear-gradient(180deg, #4F8FD6, #2E68A8); box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 8px 20px -10px rgba(20,48,96,.7); }
   .rp-root.stage-dark .rp-tile { background: linear-gradient(165deg, var(--g-fill), var(--g-fill2)) !important; }
   .rp-root.stage-dark .rp-tile.in { box-shadow: inset 0 1px 0 var(--g-edge), 0 0 0 1px color-mix(in srgb, var(--ok) 14%, transparent), 0 18px 40px -26px color-mix(in srgb, var(--ok) 55%, transparent); }
 
@@ -582,7 +530,7 @@ STAGE = """
     .rp-root.stage-dark { padding: .5rem .95rem 1.1rem; border-radius: 26px !important; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .stage, .uw-p .ln, .uw-p .ar, .stg-grid, .stg-orb, .mega .cu-n, .chip, .mv .ln, .mv .ar, .mdot, .mv .val, .mv .ndl,
+    .stage, .uw-p .ln, .uw-p .ar, .mv .ln, .mv .ar, .mdot, .mv .val, .mv .ndl,
     .mbars u, .tg u, .dv u { animation: none !important; }
     .uw-p .ln, .uw-p .ar, .mv .ln { clip-path: none; }
   }

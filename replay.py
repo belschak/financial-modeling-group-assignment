@@ -123,8 +123,7 @@ CSS = """
   .rp-cur { stroke: currentColor; stroke-opacity: .35; stroke-width: 1; }
   .rp-lbl { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke-width: 4px;
              stroke-linejoin: round; }
-  .rp-ping { transform-box: fill-box; transform-origin: center; animation: rpPing 1.8s cubic-bezier(0,0,.2,1) infinite; }
-  @keyframes rpPing { 0% { transform: scale(1); opacity: .5; } 80%, 100% { transform: scale(3.4); opacity: 0; } }
+  .rp-ping { opacity: 0; }   /* the current point keeps its dot; no pulsing ring */
   .rp-call { position: absolute; left: 3.4rem; top: 2rem; max-width: 19rem; padding: .7rem .85rem; border-radius: 18px;
              background: color-mix(in srgb, var(--rpBg, #fff) 72%, transparent); border: 1px solid var(--g-line, var(--rule2));
              backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); font-size: .8rem; line-height: 1.45;
