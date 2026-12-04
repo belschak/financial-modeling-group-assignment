@@ -274,7 +274,6 @@ st.markdown(
       .dd-t > .bar { transform-origin: left; animation: grow 1.3s cubic-bezier(.2,.7,.2,1) .45s both; }
       .live { display: inline-flex; align-items: center; gap: .45rem; }
       .live i { position: relative; width: .45rem; height: .45rem; border-radius: 50%; background: var(--ok); display: inline-block; }
-      .live i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); animation: ping 2.4s cubic-bezier(0,0,.2,1) infinite; }
       .live.snap i, .live.snap i::after { background: var(--ochre); }
       .live.snap i::after { animation: none; }
       /* sparkline of the real growth path in the headline */
